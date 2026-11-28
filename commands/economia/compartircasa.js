@@ -1,0 +1,1 @@
+module.exports = require('../../lib/hogaralias')({ name: 'compartircasa', aliases: ['compartirhogar', 'invitarcasa'], sub: 'compartir', description: 'Comparte tu casa con un amigo (hasta 4 personas): .compartircasa @amigo' });

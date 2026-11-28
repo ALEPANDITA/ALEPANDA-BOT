@@ -1,0 +1,1 @@
+module.exports = require('../../lib/hogaralias')({ name: 'tiendadeco', aliases: ['decoraciones', 'muebles', 'tiendahogar'], sub: 'tienda', description: 'Tienda de muebles y decoración (.tiendadeco sofas)' });
