@@ -8,7 +8,7 @@ const { leerDB, guardarDB, getUsuario } = require('../../lib/db');
 const { llaveRemitente, llavePersona, objetivoDe } = require('../../lib/economiaid');
 const { caja, advertencia } = require('../../lib/estilo');
 const { leerConfig } = require('../../lib/config');
-const { esOwnerBot } = require('../../lib/permisos');
+const { esOwnerBot, esAdminDelGrupo } = require('../../lib/permisos');
 const D = require('../../lib/hogar-datos');
 const H = require('../../lib/hogar');
 
@@ -39,6 +39,9 @@ async function imagenHogar(u, { titulo, subtitulo, mostrarVacios }, host) {
   });
 }
 
+const HB = require('../../lib/hogar-habitaciones'); // PARCHE-MUNECA
+const lugaresTxt = (l) => (l && l.length ? 'Va en: ' + l.map((x) => `${x.icono} ${x.nombre} (${x.espacios.join(', ')})`).join(' · ') : 'Esta casa no tiene una habitación para eso.');
+
 function lineasMiembros(ctx) {
   const dueno = ctx.host || ctx.u; const dk = ctx.host ? ctx.amb.dueno : ctx.llave;
   const casa = H.casaActual(ctx.u, ctx.host);
@@ -51,7 +54,7 @@ function lineasMiembros(ctx) {
 function lineaResumen(u, host) {
   const r = H.resumen(u, host);
   return [
-    `🏡 *${r.casa.nombre}* (casa #${r.casa.n} de 10)`,
+    `🏡 *${r.casa.nombre}* (casa #${r.casa.n} de ${D.CASAS.length})`,
     `🛋️ Muebles: *${r.ocupM}/${r.casa.muebles}* · 🖼️ Cuadros: *${r.ocupC}/${r.casa.cuadros}* · 📷 Fotos: *${r.fotos}*`,
     `💎 Valor de tu hogar: *${din(r.total)}*`
   ];
@@ -59,9 +62,11 @@ function lineaResumen(u, host) {
 
 function textoError(e, prefix) {
   switch (e.error) {
-    case 'sinCasa': return `Todavía no tienes casa. Mira las 10 con *${prefix}casas* y compra la primera con *${prefix}comprarcasa 1*.`;
+    case 'sinCasa': return `Todavía no tienes casa. Mira las ${D.CASAS.length} con *${prefix}casas* y compra la primera con *${prefix}comprarcasa 1*.`;
     case 'casaChica': return `Ese objeto pide una casa más grande: necesitas al menos la *#${e.casaMin.n} ${e.casaMin.nombre}*.`;
     case 'dinero': return `Te faltan *${din(e.falta)}* (cuenta lo que traes en mano más tu banco).`;
+    case 'noEncaja': return `*${e.item.nombre}* no va ${e.hab ? 'en ' + e.hab.icono + ' ' + e.hab.nombre : 'ahí'}. ${lugaresTxt(e.lugares)}`;
+    case 'sinLugarLibre': return `No te queda un espacio libre donde quepa *${e.item.nombre}*. ${lugaresTxt(e.lugares)}\nPuedes reemplazar uno de esos espacios (lo que haya pasa a tu bodega).`;
     case 'lleno': return `Ya no tienes espacios libres de ${e.esMarco ? 'cuadros' : 'muebles'} (${e.max}). Elige uno para reemplazar, por ejemplo: *${prefix}decorar <objeto> ${e.esMarco ? 'C1' : 'M1'}*.`;
     case 'noHayEspacio': return `Tu casa solo tiene ${e.max} espacios de ${e.esMarco ? 'cuadros (C1-C' + e.max + ')' : 'muebles (M1-M' + e.max + ')'}.`;
     case 'tipoEspacio': return e.esMarco ? 'Los marcos van en espacios de cuadro (C1, C2...), no en los de muebles.' : 'Los muebles van en espacios de mueble (M1, M2...), no en los de cuadros.';
@@ -72,8 +77,10 @@ function textoError(e, prefix) {
     case 'noTienes': return `No tienes *${e.item.nombre}* en la bodega.`;
     case 'noLaTienes': return `Todavía no tienes la casa *#${e.casa.n} ${e.casa.nombre}*.`;
     case 'yaLaTienes': return `Ya tienes la casa *#${e.casa.n} ${e.casa.nombre}*.`;
-    case 'noExiste': return 'Esa casa no existe. Son del 1 al 10 (mira *' + prefix + 'casas*).';
-    case 'limiteCasas': return `Solo puedes tener ${H.MAX_CASAS_USUARIO} casa. Vende la que tienes con *${prefix}hogar vendercasa <n>*, o comparte la tuya con amigos con *${prefix}compartircasa @amigo*.`;
+    case 'noExiste': return 'Esa casa no existe. Son del 1 al ' + D.CASAS.length + ' (mira *' + prefix + 'casas*).';
+    case 'limiteCasas': return `${e.admin ? `Como admin puedes tener hasta ${e.max} casas y ya tienes ${e.max}.` : `Solo puedes tener ${e.max || H.MAX_CASAS_USUARIO} casa (los admins de grupo pueden tener ${H.MAX_CASAS_ADMIN}).`} Vende una con *${prefix}hogar vendercasa <n>*, o comparte la tuya con amigos con *${prefix}compartircasa @amigo*.`;
+    case 'soloOwner': return `*${e.casa.nombre}* es exclusiva de los owners del bot 👑`;
+    case 'soloAdmin': return `*${e.casa.nombre}* es exclusiva para admins de grupo 🛡️ (cómprala escribiendo el comando dentro de un grupo donde seas admin).`;
     case 'ocupadoHuesped': return 'Ese espacio ya está ocupado. En una casa compartida solo puedes poner cosas en espacios libres; el dueño puede quitar o cambiar lo que hay.';
     case 'fotoAjena': return 'Ese cuadro ya tiene la foto de otra persona. Elige un cuadro libre.';
     default: return 'No se pudo hacer eso.';
@@ -87,7 +94,7 @@ async function cmdVer(ctx) {
     return ctx.enviar(caja([
       'Aquí vive tu historia: compra una casa, llénala de muebles y cuelga tus fotos en cuadros.',
       '',
-      `🏡 *${prefix}casas* — las 10 casas (desde ${din(D.CASAS[0].precio)})`,
+      `🏡 *${prefix}casas* — las ${D.CASAS.length} casas (desde ${din(D.CASAS[0].precio)})`,
       `🛒 *${prefix}comprarcasa 1* — compra la primera`,
       `🛋️ *${prefix}tiendadeco* — muebles, autos, pandas y más`,
       `🖼️ *${prefix}cuadro* — pon tus fotos en las paredes`
@@ -96,7 +103,7 @@ async function cmdVer(ctx) {
   const r = H.resumen(u, ctx.host);
   const dueno = ctx.host ? nombreDe(ctx.host, ctx.amb.dueno) : nombre;
   const png = await imagenHogar(u, { titulo: ctx.host ? `Casa compartida de ${dueno}` : `Hogar de ${nombre}`, subtitulo: r.casa.nombre, mostrarVacios: true }, ctx.host);
-  const lineas = [...lineaResumen(u, ctx.host), ...lineasMiembros(ctx), '',
+  const lineas = [...lineaResumen(u, ctx.host), ...lineasMiembros(ctx), '🚪 *Habitaciones* (M = muebles, C = cuadros):', ...HB.resumenTexto(r.casa.n), `🔍 Para ver una habitación en grande: *${prefix}habitacion sala*`, '',
     `🛒 *${prefix}tiendadeco* · 🛋️ *${prefix}decorar* · 🖼️ *${prefix}cuadro* · 📦 *${prefix}bodega*`,
     `🏡 *${prefix}casas* · 🚪 *${prefix}mudarse* · 👀 *${prefix}visitar @amigo* · 🏆 *${prefix}tophogar*`];
   await sock.sendMessage(jid, { image: png, caption: caja(lineas, { titulo: 'MI HOGAR', estilo: 'kawaii' }) }, { quoted: msg });
@@ -107,18 +114,18 @@ async function cmdCasas(ctx) {
   const h = H.datos(u);
   const lineas = ['Compra con *' + prefix + 'comprarcasa <número>* y cambia de casa con *' + prefix + 'mudarse <número>*.', ''];
   for (const c of D.CASAS) {
-    const estado = h.casa === c.n ? ' 🏠 (vives aquí)' : h.casas.includes(c.n) ? ' ✅ (tuya)' : '';
+    const estado = (h.casa === c.n ? ' 🏠 (vives aquí)' : h.casas.includes(c.n) ? ' ✅ (tuya)' : '') + (c.solo === 'owner' ? ' 👑 solo owners' : c.solo === 'admin' ? ' 🛡️ solo admins' : '');
     lineas.push(`*#${c.n} ${c.nombre}*${estado}`, `   ${din(c.precio)} · 🛋️ ${c.muebles} muebles · 🖼️ ${c.cuadros} cuadros`, `   _${c.desc}_`);
   }
-  lineas.push('', `Vender una casa devuelve el ${Math.round(H.REEMBOLSO_CASA * 100)}% y lo que tenía puesto pasa a tu bodega.`);
-  return ctx.enviar(caja(lineas, { titulo: 'LAS 10 CASAS', estilo: 'kawaii' }));
+  lineas.push('', `Casas por persona: *${H.MAX_CASAS_USUARIO}* (admins de grupo: *${H.MAX_CASAS_ADMIN}*, owners del bot: sin límite). Cada casa admite hasta ${H.MAX_MIEMBROS} personas.`, `Vender una casa devuelve el ${Math.round(H.REEMBOLSO_CASA * 100)}% y lo que tenía puesto pasa a tu bodega.`);
+  return ctx.enviar(caja(lineas, { titulo: 'LAS CASAS', estilo: 'kawaii' }));
 }
 
 async function cmdComprarCasa(ctx, arg) {
   const { u, prefix } = ctx;
   const casa = D.buscarCasa(String(arg).trim().split(/\s+/)[0]) || D.buscarCasa(arg);
   if (!casa) return ctx.aviso(`Dime qué casa: *${prefix}comprarcasa <número>* (mira la lista con *${prefix}casas*).`);
-  const r = H.comprarCasa(u, casa.n, ctx.esOwner);
+  const r = H.comprarCasa(u, casa.n, ctx.esOwner, ctx.esAdmin);
   if (r.error) return ctx.aviso(r.error === 'dinero' ? `La *${casa.nombre}* cuesta ${din(casa.precio)} y te faltan *${din(r.falta)}* (mano + banco).` : textoError(r, prefix));
   guardarDB(ctx.db);
   const lineas = [`🎉 Compraste la *${casa.nombre}* por ${din(casa.precio)} (${r.desde}).`, `🛋️ ${casa.muebles} espacios de muebles · 🖼️ ${casa.cuadros} para cuadros`];
@@ -137,7 +144,7 @@ async function cmdMudarse(ctx, arg) {
   }
   if (/^(mia|mio|propia|propio)$/.test(q)) {
     const hv = H.datos(u);
-    if (!hv.casa) return ctx.aviso(`Todavía no tienes casa propia. Mira las 10 con *${prefix}casas*.`);
+    if (!hv.casa) return ctx.aviso(`Todavía no tienes casa propia. Mira las ${D.CASAS.length} con *${prefix}casas*.`);
     hv.modo = 'propia'; guardarDB(ctx.db);
     return cmdVer(reamb(ctx));
   }
@@ -207,7 +214,7 @@ async function cmdDecorar(ctx, arg) {
   const r = H.decorar(u, busca.item, espacio, ctx.host);
   if (r.error) return ctx.aviso(textoError(r, prefix));
   guardarDB(ctx.db);
-  const lineas = [`Colocaste *${r.item.nombre}* en *${r.espacio}* de la ${r.casa.nombre}.`];
+  const lineas = [`Colocaste *${r.item.nombre}* en *${r.espacio}*${r.habitacion ? ' (' + r.habitacion.icono + ' ' + r.habitacion.nombre + ')' : ''} de la ${r.casa.nombre}.`];
   lineas.push(r.compro ? `💸 Costó ${din(r.item.precio)} (${r.desde}).` : '📦 Salió de tu bodega, sin costo.');
   if (r.reemplazado) lineas.push(`📦 *${r.reemplazado.nombre}* pasó a tu bodega.`);
   if (r.item.tipo === 'marco') lineas.push(`🖼️ Ponle una foto: responde a una imagen con *${prefix}cuadro ${r.espacio}*.`);
@@ -390,11 +397,73 @@ async function cmdSalir(ctx) {
   return ctx.enviar(caja([`Saliste de la casa compartida (*${r.casa.nombre}*). Lo que pusiste ahí se queda en la casa.`], { titulo: 'CASA COMPARTIDA', estilo: 'kawaii' }));
 }
 
+async function cmdMejorar(ctx, arg) { // PARCHE-MEJORAR
+  const { u, prefix } = ctx;
+  if (ctx.huesped) return ctx.aviso('Solo el dueño de la casa puede mejorar lo que hay en ella.');
+  const partes = String(arg || '').trim().split(/\s+/).filter(Boolean);
+  if (!partes.length) {
+    const o = H.opcionesMejora(u);
+    if (o.error) return ctx.aviso(textoError(o, prefix));
+    if (!o.lista.length) return ctx.aviso(`Todavía no tienes nada puesto para mejorar. Decora con *${prefix}decorar* y luego usa *${prefix}mejorar M1*.`);
+    const lineas = [`Sube de nivel lo que ya tienes, en el mismo lugar. Lo viejo cuenta como parte de pago (${Math.round(H.REEMBOLSO_OBJETO * 100)}%).`, ''];
+    for (const x of o.lista.slice(0, 20)) {
+      lineas.push(x.bloqueo === 'yaMaximo' ? `*${x.espacio}* ${x.item.nombre} ✨ (ya es el máximo)`
+        : x.bloqueo ? `*${x.espacio}* ${x.item.nombre} → ${x.siguiente.nombre} 🔒 pide la casa #${x.casaMin.n}`
+        : `*${x.espacio}* ${x.item.nombre} → ${x.siguiente.nombre} · ${din(x.costo)}`);
+    }
+    lineas.push('', `Usa *${prefix}mejorar M1* (un nivel) o *${prefix}mejorar M1 max* (hasta el más caro que permita tu casa).`);
+    return ctx.enviar(caja(lineas, { titulo: 'MEJORAR', estilo: 'kawaii' }));
+  }
+  const espacio = partes[0];
+  const hasta = /^(max|maximo|máximo|todo)$/i.test(partes[1] || '') ? 'max' : null;
+  const r = H.mejorar(u, espacio, hasta);
+  if (r.error) {
+    const t = {
+      yaMaximo: `*${(r.item || {}).nombre}* ya es la versión más cara de su tipo ✨`,
+      casaChicaMejora: r.siguiente ? `Para tener *${r.siguiente.nombre}* necesitas al menos la casa *#${r.casaMin.n} ${r.casaMin.nombre}*.` : ''
+    }[r.error];
+    if (r.error === 'dinero') return ctx.aviso(`Mejorar *${r.item.nombre}* a *${r.meta.nombre}* cuesta ${din(r.costo)} y te faltan *${din(r.falta)}* (mano + banco).`);
+    return ctx.aviso(t || textoError(r, prefix));
+  }
+  guardarDB(ctx.db);
+  const lineas = [`⬆️ *${r.nombre}*${r.habitacion ? ' (' + r.habitacion.icono + ' ' + r.habitacion.nombre + ')' : ''}: *${r.antes.nombre}* → *${r.despues.nombre}*`,
+    `💸 Pagaste ${din(r.costo)} (${r.desde}); lo viejo te dio ${din(r.credito)} de descuento.`];
+  if (r.foto) lineas.push('📷 Tu foto se quedó en el marco.');
+  lineas.push(`Mira cómo quedó con *${prefix}hogar*.`);
+  return ctx.enviar(caja(lineas, { titulo: 'MEJORADO', estilo: 'kawaii' }));
+}
+
+// PARCHE-ZOOM: acercamiento a una habitacion (cuadros y muebles en grande)
+async function cmdHabitacion(ctx, arg) {
+  const { sock, jid, msg, u, prefix, nombre } = ctx;
+  const casa = H.casaActual(u, ctx.host);
+  if (!casa) return ctx.aviso(textoError({ error: 'sinCasa' }, prefix));
+  const habs = HB.habitaciones(casa.n);
+  const q = D.sinAcentos(arg);
+  const lista = () => habs.map((h, i) => `*${i + 1}.* ${h.icono} ${h.nombre}`).join('\n');
+  if (!q) return ctx.aviso(`Dime qué habitación quieres ver en grande: *${prefix}habitacion sala* o *${prefix}habitacion 2*.\n\n${lista()}`);
+  const hab = /^\d{1,2}$/.test(q) ? habs[Number(q) - 1] : (habs.find((h) => D.sinAcentos(h.nombre) === q) || habs.find((h) => D.sinAcentos(h.nombre).includes(q) || h.tipo === q));
+  if (!hab) return ctx.aviso(`No encontré esa habitación en tu casa. Estas son:\n\n${lista()}`);
+  const d = H.disposicion(H.datos(ctx.host || u), casa.n);
+  const dueno = ctx.host ? nombreDe(ctx.host, ctx.amb.dueno) : nombre;
+  const Art = require('../../lib/hogar-art');
+  const png = await Art.dibujarHogar({
+    casa, soloHab: hab, titulo: `${hab.nombre} · ${ctx.host ? 'Casa de ' + dueno : 'Hogar de ' + nombre}`, subtitulo: casa.nombre, mostrarVacios: true,
+    muebles: d.m.map((id) => (id ? D.POR_ID[id] : null)),
+    cuadros: d.c.map((e) => (e ? { marco: D.POR_ID[e.marco], foto: leerFoto(e.foto) } : null))
+  });
+  const lineas = [];
+  for (const i of hab.m) lineas.push(`*M${i + 1}* ${d.m[i] ? D.POR_ID[d.m[i]].nombre : '— libre —'}`);
+  for (const i of hab.c) lineas.push(`*C${i + 1}* ${d.c[i] ? D.POR_ID[d.c[i].marco].nombre + (d.c[i].foto ? ' 📷' : '') : '— libre —'}`);
+  lineas.push('', `🔍 Otras: ${habs.map((h) => h.nombre.toLowerCase()).join(', ')} (*${prefix}habitacion <nombre>*)`);
+  await sock.sendMessage(jid, { image: png, caption: caja(lineas, { titulo: hab.nombre.toUpperCase(), estilo: 'kawaii' }) }, { quoted: msg });
+}
+
 function cmdAyuda(ctx) {
   const p = ctx.prefix;
   return ctx.enviar(caja([
     `*${p}hogar* — mira tu casa`,
-    `*${p}casas* — las 10 casas · *${p}comprarcasa <n>* · *${p}mudarse <n>*`,
+    `*${p}casas* — las ${D.CASAS.length} casas · *${p}comprarcasa <n>* · *${p}mudarse <n>*`,
     `*${p}tiendadeco [tipo]* — muebles, autos, pandas, marcos`,
     `*${p}decorar <objeto> [M1/C1]* — compra y coloca`,
     `*${p}cuadro C1* — responde a una imagen para ponerla en el cuadro`,
@@ -404,6 +473,9 @@ function cmdAyuda(ctx) {
     `*${p}visitar @amigo* · *${p}tophogar*`,
     `*${p}compartircasa @amigo* — vive contigo (hasta ${H.MAX_MIEMBROS} personas) · *${p}expulsarcasa @amigo* · *${p}salirdecasa*`,
     `*${p}mudarse compartida* / *${p}mudarse mia* — cambia entre tu casa y la compartida`,
+    `🛋️ Cada mueble va en su habitación (la cama en la recámara, el refri en la cocina…). Mira cuál es cuál con *${p}hogar*.`,
+    `🔍 *${p}habitacion <nombre>* — acércate a una habitación (cuadros y muebles en grande)`,
+    `⬆️ *${p}mejorar* — lista lo que puedes subir de nivel · *${p}mejorar M1* · *${p}mejorar M1 max*`,
     '',
     'Se paga primero con el dinero en mano y luego con el banco.'
   ], { titulo: 'AYUDA DEL HOGAR', estilo: 'kawaii' }));
@@ -426,6 +498,8 @@ const SUBS = {
   compartir: cmdCompartir, compartircasa: cmdCompartir, invitar: cmdCompartir,
   expulsar: cmdExpulsar, expulsarcasa: cmdExpulsar,
   salir: cmdSalir, salirdecasa: cmdSalir,
+  mejorar: cmdMejorar, upgrade: cmdMejorar, mejora: cmdMejorar,
+  habitacion: cmdHabitacion, cuarto: cmdHabitacion, zoom: cmdHabitacion, vercuarto: cmdHabitacion, habitaciones: cmdHabitacion,
   ayuda: cmdAyuda, help: cmdAyuda
 };
 
@@ -433,7 +507,7 @@ module.exports = {
   name: 'hogar',
   aliases: ['hogares', 'home', 'micasa'],
   category: 'economia',
-  description: 'Tu hogar: 10 casas, muebles, decoración y cuadros con tus fotos (.hogar, .casas, .decorar, .cuadro)',
+  description: 'Tu hogar: casas, muebles, decoración y cuadros con tus fotos (.hogar, .casas, .decorar, .cuadro)',
   execute: async (sock, jid, msg, ctx) => {
     const prefix = ctx.prefix || '.';
     const partes = String(ctx.texto || '').trim().split(/\s+/);
@@ -445,10 +519,14 @@ module.exports = {
     const nombre = nombreDe(u, llave, msg.pushName);
     let esOwner = false;
     try { esOwner = !!(await esOwnerBot(sock, leerConfig(), msg)); } catch (_) { esOwner = false; }
+    let esAdmin = false;
+    if (String(jid).endsWith('@g.us') && /^(comprar|comprarcasa|casas|lista)$/.test(sub)) {
+      try { const a = await esAdminDelGrupo(sock, jid, msg.key.participant || msg.key.remoteJid, msg); esAdmin = !!a.esAdminReal; } catch (_) { esAdmin = false; }
+    }
     const amb = H.ambiente(db, u, llave);
     const aviso = (t) => sock.sendMessage(jid, { text: advertencia(t, { titulo: 'HOGAR', estilo: 'kawaii' }) }, { quoted: msg });
     const enviar = (t) => sock.sendMessage(jid, { text: t }, { quoted: msg });
-    const c = { sock, jid, msg, db, u, llave, nombre, prefix, texto: ctx.texto, aviso, enviar, esOwner, amb, host: amb.host, huesped: amb.huesped };
+    const c = { sock, jid, msg, db, u, llave, nombre, prefix, texto: ctx.texto, aviso, enviar, esOwner, esAdmin, amb, host: amb.host, huesped: amb.huesped };
     try {
       const fn = SUBS[sub];
       if (!sub) return await cmdVer(c);
@@ -462,3 +540,11 @@ module.exports = {
 };
 
 // PARCHE-COMPARTIR
+
+// PARCHE-ADMIN-CASAS
+
+// PARCHE-MUNECA
+
+// PARCHE-MEJORAR
+
+// PARCHE-ZOOM

@@ -1,0 +1,1 @@
+module.exports = require('../../lib/hogaralias')({ name: 'mejorar', aliases: ['upgrade', 'mejoradeco', 'subirnivel'], sub: 'mejorar', description: 'Sube de nivel un mueble o marco en su mismo lugar: .mejorar M1 | .mejorar M1 max' });

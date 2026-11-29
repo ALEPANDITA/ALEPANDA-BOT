@@ -1,0 +1,1 @@
+module.exports = require('../../lib/hogaralias')({ name: 'habitacion', aliases: ['cuarto', 'vercuarto', 'zoom', 'habitaciones'], sub: 'habitacion', description: 'Mira una habitación de tu casa en grande: .habitacion sala' });
