@@ -154,11 +154,12 @@ async function detalleDelPack(urlPack, nombre) {
 // ───────── Elegir el pack: que coincida con lo buscado y que no se repita ─────────
 // Antes se mandaba siempre el primero que devolvia la busqueda, aunque no tuviera que ver con lo pedido, y al repetir
 // la busqueda llegaba el mismo. Ahora: (1) se ordenan los packs por cuanto coinciden con lo que escribiste y los que no
-// tienen nada que ver se descartan; (2) se recuerda (por usuario + busqueda) cuales ya se mandaron y se manda el siguiente.
+// tienen nada que ver se descartan; (2) se recuerda (por usuario + busqueda) cuando se mando cada pack: no se repite hasta
+// que pase REPETIR_MS, y pasado ese rato vuelve a poder salir.
 const PALABRAS_VACIAS = new Set(['sticker', 'stickers', 'pack', 'packs', 'de', 'del', 'la', 'el', 'los', 'las', 'y', 'un', 'una', 'con', 'para']);
-const VISTOS = new Map();                 // "usuario|busqueda" -> { t, ids: Set de packs ya enviados }
+const VISTOS = new Map();                 // "usuario|busqueda" -> Map(id del pack -> momento en que se mando)
 const VISTOS_MAX = 500;
-const VISTOS_VIDA_MS = 6 * 60 * 60 * 1000; // pasadas 6 horas se olvida y vuelve a empezar desde el mejor
+const REPETIR_MS = 60 * 60 * 1000;       // un pack ya mandado no vuelve a salir hasta pasada 1 hora (cambia este numero si quieres otro rato)
 
 const sinAcentos = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 function palabrasDe(texto) {
@@ -207,41 +208,49 @@ function ordenarPorRelevancia(candidatos, consulta) {
   return { relevantes: lista.filter((x) => x.aciertos > 0).map((x) => x.c), otros: lista.filter((x) => !x.aciertos).map((x) => x.c) };
 }
 
+// Devuelve el Map (id -> momento en que se mando) de este usuario y busqueda, ya sin los que pasaron REPETIR_MS
 function packsVistos(usuario, consulta) {
   const ahora = Date.now();
+  const olvidar = (m) => { for (const [id, t] of m) if (ahora - t >= REPETIR_MS) m.delete(id); };
   if (VISTOS.size > VISTOS_MAX) {
-    for (const [k, v] of VISTOS) if (ahora - v.t > VISTOS_VIDA_MS) VISTOS.delete(k);
+    for (const [k, m] of VISTOS) { olvidar(m); if (!m.size) VISTOS.delete(k); }
     if (VISTOS.size > VISTOS_MAX) VISTOS.clear();
   }
   const clave = `${usuario}|${palabrasDe(consulta).sort().join(' ')}`;
-  let e = VISTOS.get(clave);
-  if (!e || ahora - e.t > VISTOS_VIDA_MS) { e = { t: ahora, ids: new Set() }; VISTOS.set(clave, e); }
-  e.t = ahora;
-  return e.ids;
+  let m = VISTOS.get(clave);
+  if (!m) { m = new Map(); VISTOS.set(clave, m); }
+  olvidar(m);
+  return m;
 }
 
-// Elige el siguiente pack que coincide con la busqueda y todavia no se ha mandado. sacar(c) devuelve el pack con sus
-// stickers (o null si no se pudo). Si ya se mandaron todos los que coinciden, empieza otra vez desde el mejor.
+// Elige el siguiente pack que coincide con la busqueda y no se ha mandado en el ultimo rato. sacar(c) devuelve el pack con
+// sus stickers (o null si no se pudo). Si ya se mandaron todos los que coinciden devuelve { agotado, total, espera }, donde
+// espera son los ms que faltan para que el primero pueda volver a salir.
 async function elegirPack({ candidatos, consulta, vistos, sacar }) {
   const { relevantes, otros } = ordenarPorRelevancia(candidatos, consulta);
   const sinCoincidencia = !relevantes.length;
   const lista = sinCoincidencia ? otros : relevantes;
-  let reiniciado = false;
-  for (let ronda = 0; ronda < 2; ronda++) {
-    let fallos = 0;
-    for (const [i, c] of lista.entries()) {
-      const id = idDePack(c);
-      if (vistos.has(id)) continue;
-      if (fallos >= 8) break;
-      const pack = await sacar(c);
-      if (!pack) { fallos++; continue; }
-      vistos.add(id);
-      return { pack, posicion: i + 1, total: lista.length, sinCoincidencia, reiniciado };
-    }
-    if (ronda === 0 && lista.length && lista.every((c) => vistos.has(idDePack(c)))) { vistos.clear(); reiniciado = true; } else break;
+  let fallos = 0;
+  for (const [i, c] of lista.entries()) {
+    const id = idDePack(c);
+    if (vistos.has(id)) continue;
+    if (fallos >= 8) break;
+    const pack = await sacar(c);
+    if (!pack) { fallos++; continue; }
+    vistos.set(id, Date.now());
+    return { pack, posicion: i + 1, total: lista.length, sinCoincidencia };
+  }
+  if (lista.length && lista.every((c) => vistos.has(idDePack(c)))) {
+    const espera = Math.min(...lista.map((c) => REPETIR_MS - (Date.now() - vistos.get(idDePack(c)))));
+    return { agotado: true, total: lista.length, espera: Math.max(espera, 60 * 1000) };
   }
   return null;
 }
+
+const tiempoCorto = (ms) => {
+  const min = Math.max(1, Math.ceil(ms / 60000));
+  return min >= 60 ? `${Math.floor(min / 60)} h${min % 60 ? ` ${min % 60} min` : ''}` : `${min} min`;
+};
 
 async function sacarPackDeCandidato(c, consulta) {
   const url = urlDePack(c);
@@ -491,7 +500,7 @@ module.exports = {
     await reaccionar('⏳');
     try {
       let pack = null;
-      const avisos = []; // lineas extra para el mensaje de "descargando": posicion del pack, si se reinicio la lista, etc.
+      const avisos = []; // lineas extra para el mensaje de "descargando": posicion del pack, aviso si no hubo coincidencia, etc.
       const enlace = consulta.match(/https?:\/\/sticker\.ly\/s\/[a-zA-Z0-9_-]+/i);
 
       if (enlace) {
@@ -504,10 +513,13 @@ module.exports = {
         }
         const usuario = msg.key.participant || msg.key.remoteJid;
         const elegido = await elegirPack({ candidatos, consulta, vistos: packsVistos(usuario, consulta), sacar: (c) => sacarPackDeCandidato(c, consulta) });
+        if (elegido?.agotado) {
+          await reaccionar('⏳');
+          return responder(advertencia(`Ya te mande los ${elegido.total} packs que encontre para "${consulta}". Pidelos otra vez en ${tiempoCorto(elegido.espera)} o prueba con otra palabra.`, { titulo: TITULO }));
+        }
         if (elegido) {
           pack = elegido.pack;
           if (elegido.sinCoincidencia) avisos.push('⚠️ Ninguno se llama como tu busqueda; este es el mas parecido que dio Sticker.ly.');
-          else if (elegido.reiniciado) avisos.push(`🔁 Ya te mande todos los packs de esa busqueda (${elegido.total}); empiezo otra vez.`);
           else if (elegido.total > 1) avisos.push(`📚 Pack ${elegido.posicion} de ${elegido.total} para "${consulta}". Si lo pides otra vez, te mando el siguiente.`);
         }
       }
@@ -586,5 +598,5 @@ module.exports = {
       await responder(cajaError(err.message || 'Error al procesar el pack de stickers.', { titulo: TITULO }));
     }
   },
-  _test: { normalizarPack, buscarListaStickers, hacerZip, crc32, esWebpAnimado, urlDePack, construirPortada, iconoDeRespaldo, VARIANTES, ordenarPorRelevancia, elegirPack, packsVistos, palabrasDe }
+  _test: { normalizarPack, buscarListaStickers, hacerZip, crc32, esWebpAnimado, urlDePack, construirPortada, iconoDeRespaldo, VARIANTES, ordenarPorRelevancia, elegirPack, packsVistos, palabrasDe, REPETIR_MS }
 };
