@@ -33,7 +33,7 @@ async function imagenHogar(u, { titulo, subtitulo, mostrarVacios }, host) {
   const casa = H.casaActual(u, host);
   const d = H.disposicion(H.datos(host || u), casa.n);
   return Art.dibujarHogar({
-    casa, titulo, subtitulo, mostrarVacios,
+    casa, titulo, subtitulo, mostrarVacios, personajes: require('../../lib/personajes').paraCasa(host || u, casa.n),
     muebles: d.m.map((id) => (id ? D.POR_ID[id] : null)),
     cuadros: d.c.map((e) => (e ? { marco: D.POR_ID[e.marco], foto: leerFoto(e.foto) } : null))
   });
@@ -448,7 +448,7 @@ async function cmdHabitacion(ctx, arg) {
   const dueno = ctx.host ? nombreDe(ctx.host, ctx.amb.dueno) : nombre;
   const Art = require('../../lib/hogar-art');
   const png = await Art.dibujarHogar({
-    casa, soloHab: hab, titulo: `${hab.nombre} · ${ctx.host ? 'Casa de ' + dueno : 'Hogar de ' + nombre}`, subtitulo: casa.nombre, mostrarVacios: true,
+    casa, soloHab: hab, personajes: require('../../lib/personajes').paraCasa(ctx.host || u, casa.n), titulo: `${hab.nombre} · ${ctx.host ? 'Casa de ' + dueno : 'Hogar de ' + nombre}`, subtitulo: casa.nombre, mostrarVacios: true,
     muebles: d.m.map((id) => (id ? D.POR_ID[id] : null)),
     cuadros: d.c.map((e) => (e ? { marco: D.POR_ID[e.marco], foto: leerFoto(e.foto) } : null))
   });
@@ -548,3 +548,7 @@ module.exports = {
 // PARCHE-MEJORAR
 
 // PARCHE-ZOOM
+
+// PERSONAJES-PARCHE
+
+// PERSONAJES-PARCHE-2

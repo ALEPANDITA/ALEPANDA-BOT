@@ -1,0 +1,1 @@
+module.exports = require('../../lib/personajealias')({ name: 'tiendaropa', aliases: ['tiendaderopa', 'ropa'], sub: 'tienda', description: 'Tienda de ropa para tus personajes: .tiendaropa [hombre|mujer] [tipo]' });

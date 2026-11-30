@@ -116,6 +116,7 @@ module.exports = {
         titulo: TP.tituloDe(usuario) || usuario.perfilTitulo || '',
         accesorios: TP.visiblesDe(usuario).slice(0, TP.MAX_PUESTOS).map((x) => x.id),
         mascotas: MS.paraPerfil(db, usuario, claveCanonica(db, objetivo)),
+        personajes: require('../../lib/personajes').paraPerfil(usuario),
         desc: usuario.descripcion || '',
         genero,
         cumple,
@@ -164,3 +165,5 @@ module.exports = {
 // ACCESORIOS-FOTO
 
 // MASCOTAS-PERFIL
+
+// PERSONAJES-PARCHE
