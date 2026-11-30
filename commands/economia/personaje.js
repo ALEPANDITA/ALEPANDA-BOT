@@ -41,7 +41,7 @@ async function cmdLista(c) {
     `Siguiente personaje: ${din(PJ.COSTOS[1])} (máx. ${PJ.MAX}).`
   ], { titulo: 'PERSONAJES', estilo: 'kawaii' }));
   const png = await V.galeria(u, `PERSONAJES DE ${c.nombre.toUpperCase().slice(0, 14)}`);
-  const l = lista.map((p, i) => `*${i + 1}.* ${p.nombre} (${sexoTxt(p.sexo)}) · vive en: ${p.hab || 'automático'}`);
+  const l = lista.map((p, i) => `*${i + 1}.* ${p.nombre} (${sexoTxt(p.sexo)}) · vive en: ${p.fuera ? 'fuera de casa' : p.hab || 'automático'}`);
   l.push('', `*${prefix}personaje ver <n>* · *${prefix}vestir <n> <ropa>* · *${prefix}personaje casa <n> <cuarto>*`, `Nuevo personaje: *${din(PJ.costoNuevo(u))}* (${lista.length}/${PJ.MAX})`);
   return enviarImg(c, png, l, 'MIS PERSONAJES');
 }
@@ -62,7 +62,7 @@ async function cmdVer(c, arg) {
   const { u, prefix } = c; const p = PJ.buscar(u, arg);
   if (!p) return arg ? c.aviso('No encontré ese personaje. Mira la lista con *' + prefix + 'personaje*.') : cmdLista(c);
   const png = await V.ficha(PJ.resolver(p), p.nombre);
-  return enviarImg(c, png, [`*${p.nombre}* · ${sexoTxt(p.sexo)} · vive en: ${p.hab || 'automático'}`, ...listaPrendas(p)], 'PERSONAJE');
+  return enviarImg(c, png, [`*${p.nombre}* · ${sexoTxt(p.sexo)} · vive en: ${p.fuera ? 'fuera de casa' : p.hab || 'automático'}`, ...listaPrendas(p)], 'PERSONAJE');
 }
 
 async function cmdOpciones(c) {
@@ -97,11 +97,12 @@ async function cmdBorrar(c, arg) {
 
 async function cmdCasa(c, arg) {
   const t = arg.trim().split(/\s+/); const p = PJ.buscar(c.u, t[0]); const q = norm(t[1] || '');
-  if (!p || !q) return c.aviso(`Uso: *${c.prefix}personaje casa <n> <cuarto|auto>*. Cuartos: ${HABS.join(', ')}.`);
-  if (q === 'auto' || q === 'automatico') p.hab = null;
-  else { const h = HABS.find((x) => x === q || x.startsWith(q)); if (!h) return c.aviso(`Cuartos: ${HABS.join(', ')} o *auto*.`); p.hab = h; }
+  if (!p || !q) return c.aviso(`Uso: *${c.prefix}personaje casa <n> <cuarto|auto|fuera>*. Cuartos: ${HABS.join(', ')}.\nSi vives en una casa compartida, tus personajes también salen ahí (hasta ${PJ.CAP_CASA} personajes por casa, repartidos entre todos los que viven). Con *fuera* un personaje no sale en la casa.`);
+  if (q === 'fuera' || q === 'afuera') { p.fuera = true; guardarDB(c.db); return c.enviar(caja([`🚪 *${p.nombre}* ya no sale en la casa (sigue en tu perfil).`, `Para que vuelva: *${c.prefix}personaje casa ${t[0]} auto*.`], { titulo: 'PERSONAJE', estilo: 'kawaii' })); }
+  if (q === 'auto' || q === 'automatico') { p.hab = null; delete p.fuera; }
+  else { const h = HABS.find((x) => x === q || x.startsWith(q)); if (!h) return c.aviso(`Cuartos: ${HABS.join(', ')}, *auto* o *fuera*.`); p.hab = h; delete p.fuera; }
   guardarDB(c.db);
-  return c.enviar(caja([`🏡 *${p.nombre}* estará en: *${p.hab || 'automático'}* (si tu casa no tiene ese cuarto, se acomoda en otro).`, `Míralo con *${c.prefix}hogar*.`], { titulo: 'PERSONAJE', estilo: 'kawaii' }));
+  return c.enviar(caja([`🏡 *${p.nombre}* estará en: *${p.hab || 'automático'}* (si la casa no tiene ese cuarto, se acomoda en otro).`, `Se ve en tu casa y en la casa compartida donde vivas. Míralo con *${c.prefix}hogar*.`], { titulo: 'PERSONAJE', estilo: 'kawaii' }));
 }
 
 function sexoPorDefecto(u) { const l = PJ.datos(u).lista; return l.length ? l[0].sexo : 'h'; }
@@ -164,7 +165,7 @@ async function cmdAyuda(c) {
   return c.enviar(caja([
     `*${p}personaje* — tus personajes · *${p}personaje crear <hombre|mujer> <nombre>* (el 1º gratis)`,
     `*${p}personaje ver <n>* · *editar <n> <piel|pelo|ojos|peinado> <valor>* · *opciones* · *nombre <n> <nuevo>* · *borrar <n>*`,
-    `*${p}personaje casa <n> <cuarto|auto>* — dónde está en tu hogar`,
+    `*${p}personaje casa <n> <cuarto|auto|fuera>* — dónde está en tu hogar o en la casa compartida donde vives`,
     `*${p}tiendaropa [hombre|mujer] [zapatos|camisa|pantalon|gorra]* — ${RP.CATALOGO.length} prendas`,
     `*${p}comprarropa <h12|m30>* · *${p}vestir <n> <ropa>* (compra si no la tienes) · *${p}quitarropa <n> <tipo>* · *${p}guardarropa*`,
     '', 'Tus personajes salen en tu *perfil* y viven en las habitaciones de tu *hogar*.'
