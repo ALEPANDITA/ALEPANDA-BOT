@@ -151,6 +151,107 @@ async function detalleDelPack(urlPack, nombre) {
   throw new Error(ultimoError ? `La API de detalle no respondio (${ultimoError.message})` : 'La API de detalle no devolvio stickers');
 }
 
+// ───────── Elegir el pack: que coincida con lo buscado y que no se repita ─────────
+// Antes se mandaba siempre el primero que devolvia la busqueda, aunque no tuviera que ver con lo pedido, y al repetir
+// la busqueda llegaba el mismo. Ahora: (1) se ordenan los packs por cuanto coinciden con lo que escribiste y los que no
+// tienen nada que ver se descartan; (2) se recuerda (por usuario + busqueda) cuales ya se mandaron y se manda el siguiente.
+const PALABRAS_VACIAS = new Set(['sticker', 'stickers', 'pack', 'packs', 'de', 'del', 'la', 'el', 'los', 'las', 'y', 'un', 'una', 'con', 'para']);
+const VISTOS = new Map();                 // "usuario|busqueda" -> { t, ids: Set de packs ya enviados }
+const VISTOS_MAX = 500;
+const VISTOS_VIDA_MS = 6 * 60 * 60 * 1000; // pasadas 6 horas se olvida y vuelve a empezar desde el mejor
+
+const sinAcentos = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+function palabrasDe(texto) {
+  const todas = sinAcentos(texto).split(/[^\p{L}\p{N}]+/u).filter((w) => w.length >= 2);
+  const utiles = todas.filter((w) => !PALABRAS_VACIAS.has(w));
+  return utiles.length ? utiles : todas;
+}
+const idDePack = (p) => urlDePack(p) || p?.preview || p?.url || p?.name || p?.title || JSON.stringify(p).slice(0, 80);
+
+function textosDePack(p) { // nombre aparte de los demas datos (autor, etiquetas...), sin enlaces
+  const nombre = [];
+  const otros = [];
+  const juntar = (dest, v, n = 0) => {
+    if (typeof v === 'string') { if (!/^https?:\/\//i.test(v)) dest.push(v); }
+    else if (Array.isArray(v) && n < 2) v.forEach((x) => juntar(dest, x, n + 1));
+    else if (v && typeof v === 'object' && n < 1) { juntar(dest, v.name, n + 1); juntar(dest, v.userName, n + 1); }
+  };
+  juntar(nombre, p?.name); juntar(nombre, p?.title);
+  for (const k of ['author', 'authorName', 'owner', 'user', 'tags', 'keywords', 'description']) juntar(otros, p?.[k]);
+  return { nombre: ' ' + sinAcentos(nombre.join(' ')).replace(/[^\p{L}\p{N}]+/gu, ' ') + ' ', otros: ' ' + sinAcentos(otros.join(' ')).replace(/[^\p{L}\p{N}]+/gu, ' ') + ' ' };
+}
+function puntuarPack(p, palabras) {
+  const { nombre, otros } = textosDePack(p);
+  const esta = (texto, w) => texto.includes(' ' + w) || (w.length > 3 && w.endsWith('s') && texto.includes(' ' + w.slice(0, -1)));
+  let puntos = 0;
+  let aciertos = 0;
+  for (const w of palabras) {
+    if (esta(nombre, w)) { puntos += 6; aciertos++; } else if (esta(otros, w)) { puntos += 3; aciertos++; }
+  }
+  if (aciertos && aciertos === palabras.length) puntos += 10;
+  if (palabras.length > 1 && nombre.includes(' ' + palabras.join(' ') + ' ')) puntos += 8;
+  return { puntos, aciertos };
+}
+// Devuelve { relevantes, otros }: los que coinciden (mejor primero; empate = orden de la API) y el resto
+function ordenarPorRelevancia(candidatos, consulta) {
+  const palabras = palabrasDe(consulta);
+  const vistos = new Set();
+  const lista = [];
+  for (const [i, c] of candidatos.entries()) {
+    const id = idDePack(c);
+    if (vistos.has(id)) continue; // la API a veces repite el mismo pack
+    vistos.add(id);
+    lista.push({ c, i, ...puntuarPack(c, palabras) });
+  }
+  lista.sort((a, b) => b.puntos - a.puntos || a.i - b.i);
+  return { relevantes: lista.filter((x) => x.aciertos > 0).map((x) => x.c), otros: lista.filter((x) => !x.aciertos).map((x) => x.c) };
+}
+
+function packsVistos(usuario, consulta) {
+  const ahora = Date.now();
+  if (VISTOS.size > VISTOS_MAX) {
+    for (const [k, v] of VISTOS) if (ahora - v.t > VISTOS_VIDA_MS) VISTOS.delete(k);
+    if (VISTOS.size > VISTOS_MAX) VISTOS.clear();
+  }
+  const clave = `${usuario}|${palabrasDe(consulta).sort().join(' ')}`;
+  let e = VISTOS.get(clave);
+  if (!e || ahora - e.t > VISTOS_VIDA_MS) { e = { t: ahora, ids: new Set() }; VISTOS.set(clave, e); }
+  e.t = ahora;
+  return e.ids;
+}
+
+// Elige el siguiente pack que coincide con la busqueda y todavia no se ha mandado. sacar(c) devuelve el pack con sus
+// stickers (o null si no se pudo). Si ya se mandaron todos los que coinciden, empieza otra vez desde el mejor.
+async function elegirPack({ candidatos, consulta, vistos, sacar }) {
+  const { relevantes, otros } = ordenarPorRelevancia(candidatos, consulta);
+  const sinCoincidencia = !relevantes.length;
+  const lista = sinCoincidencia ? otros : relevantes;
+  let reiniciado = false;
+  for (let ronda = 0; ronda < 2; ronda++) {
+    let fallos = 0;
+    for (const [i, c] of lista.entries()) {
+      const id = idDePack(c);
+      if (vistos.has(id)) continue;
+      if (fallos >= 8) break;
+      const pack = await sacar(c);
+      if (!pack) { fallos++; continue; }
+      vistos.add(id);
+      return { pack, posicion: i + 1, total: lista.length, sinCoincidencia, reiniciado };
+    }
+    if (ronda === 0 && lista.length && lista.every((c) => vistos.has(idDePack(c)))) { vistos.clear(); reiniciado = true; } else break;
+  }
+  return null;
+}
+
+async function sacarPackDeCandidato(c, consulta) {
+  const url = urlDePack(c);
+  const nombreC = c.name || c.title || consulta;
+  let pack = null;
+  if (url) { try { pack = await detalleDelPack(url, nombreC); } catch (_) {} }
+  if (!pack) pack = normalizarPack(c, nombreC);
+  return pack && pack.stickers.length >= 2 ? pack : null;
+}
+
 // ───────── Conversion con ffmpeg ─────────
 function correrFfmpeg(args, entrada) {
   return new Promise((resolve, reject) => {
@@ -390,6 +491,7 @@ module.exports = {
     await reaccionar('⏳');
     try {
       let pack = null;
+      const avisos = []; // lineas extra para el mensaje de "descargando": posicion del pack, si se reinicio la lista, etc.
       const enlace = consulta.match(/https?:\/\/sticker\.ly\/s\/[a-zA-Z0-9_-]+/i);
 
       if (enlace) {
@@ -400,14 +502,13 @@ module.exports = {
           await reaccionar('❌');
           return responder(advertencia(`No encontre packs para "${consulta}". Prueba con otro tema.`, { titulo: TITULO }));
         }
-        for (const c of candidatos.slice(0, 8)) {
-          const url = urlDePack(c);
-          const nombreC = c.name || c.title || consulta;
-          pack = null;
-          if (url) { try { pack = await detalleDelPack(url, nombreC); } catch (_) {} }
-          if (!pack) pack = normalizarPack(c, nombreC);
-          if (pack && pack.stickers.length >= 2) break;
-          pack = null;
+        const usuario = msg.key.participant || msg.key.remoteJid;
+        const elegido = await elegirPack({ candidatos, consulta, vistos: packsVistos(usuario, consulta), sacar: (c) => sacarPackDeCandidato(c, consulta) });
+        if (elegido) {
+          pack = elegido.pack;
+          if (elegido.sinCoincidencia) avisos.push('⚠️ Ninguno se llama como tu busqueda; este es el mas parecido que dio Sticker.ly.');
+          else if (elegido.reiniciado) avisos.push(`🔁 Ya te mande todos los packs de esa busqueda (${elegido.total}); empiezo otra vez.`);
+          else if (elegido.total > 1) avisos.push(`📚 Pack ${elegido.posicion} de ${elegido.total} para "${consulta}". Si lo pides otra vez, te mando el siguiente.`);
         }
       }
 
@@ -417,7 +518,7 @@ module.exports = {
       }
 
       const crudos = pack.stickers.slice(0, MAX_STICKERS);
-      await responder(caja([`Pack: *${pack.nombre}*`, `Stickers: ${crudos.length}`, '⏳ Descargando y empaquetando...'], { titulo: TITULO }));
+      await responder(caja([`Pack: *${pack.nombre}*`, `Stickers: ${crudos.length}`, ...avisos, '⏳ Descargando y empaquetando...'], { titulo: TITULO }));
 
       // Descarga en lotes de 3 para cuidar CPU y memoria
       const listos = [];
@@ -485,5 +586,5 @@ module.exports = {
       await responder(cajaError(err.message || 'Error al procesar el pack de stickers.', { titulo: TITULO }));
     }
   },
-  _test: { normalizarPack, buscarListaStickers, hacerZip, crc32, esWebpAnimado, urlDePack, construirPortada, iconoDeRespaldo, VARIANTES }
+  _test: { normalizarPack, buscarListaStickers, hacerZip, crc32, esWebpAnimado, urlDePack, construirPortada, iconoDeRespaldo, VARIANTES, ordenarPorRelevancia, elegirPack, packsVistos, palabrasDe }
 };
