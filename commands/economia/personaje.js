@@ -109,17 +109,18 @@ function sexoPorDefecto(u) { const l = PJ.datos(u).lista; return l.length ? l[0]
 
 async function cmdTienda(c, arg) {
   const { u, prefix } = c; const t = arg.trim().split(/\s+/).filter(Boolean);
-  let sexo = null; let tipo = null;
-  for (const x of t) { sexo = sexo || sexoDe(x); tipo = tipo || tipoDe(x); }
+  let sexo = null; let tipo = null; let pagina = 1;
+  for (const x of t) { sexo = sexo || sexoDe(x); tipo = tipo || tipoDe(x); if (/^\d{1,2}$/.test(x)) pagina = Number(x); }
   sexo = sexo || sexoPorDefecto(u);
   if (!tipo) {
     const l = [`Tienda de ropa para *${sexoTxt(sexo)}* (${RP.lista(sexo).length} prendas):`, ''];
-    for (const tp of RP.TIPOS) { const li = RP.lista(sexo, tp); l.push(`▸ *${prefix}tiendaropa ${sexo === 'h' ? 'hombre' : 'mujer'} ${tp}* — ${RP.TIPO_NOMBRE[tp]} (${li.length}) · ${din(li[0].precio)} a ${din(li[li.length - 1].precio)}`); }
-    l.push('', `Cambia de sexo: *${prefix}tiendaropa ${sexo === 'h' ? 'mujer' : 'hombre'}*`, `Viste y compra con *${prefix}vestir <personaje> <${sexo}número>* (ej. *${prefix}vestir 1 ${sexo}12*).`);
+    for (const tp of RP.TIPOS) { const li = RP.lista(sexo, tp); const pr = li.map((x) => x.precio); l.push(`▸ *${prefix}tiendaropa ${sexo === 'h' ? 'hombre' : 'mujer'} ${tp}* — ${RP.TIPO_NOMBRE[tp]} (${li.length}, ${Math.ceil(li.length / RP.PAGINA)} páginas) · ${din(Math.min(...pr))} a ${din(Math.max(...pr))}`); }
+    l.push('', '🆕 Colección *calle*: cuernos dorados, hip hop, tácticas, deportivas y más (salen primero en cada tipo).', `Páginas: *${prefix}tiendaropa ${sexo === 'h' ? 'hombre' : 'mujer'} camisa 2*.`, `Cambia de sexo: *${prefix}tiendaropa ${sexo === 'h' ? 'mujer' : 'hombre'}*`, `Viste y compra con *${prefix}vestir <personaje> <${sexo}número>* (ej. *${prefix}vestir 1 ${sexo}12*).`);
     return c.enviar(caja(l, { titulo: 'TIENDA DE ROPA', estilo: 'kawaii' }));
   }
-  const png = await V.tienda(sexo, tipo, PJ.datos(u).ropa);
-  return enviarImg(c, png, [`${RP.TIPO_NOMBRE[tipo]} · ${sexoTxt(sexo)}. Cada pieza muestra su código (${sexo}12) y precio.`, `Compra: *${prefix}comprarropa ${sexo}12* · Viste: *${prefix}vestir 1 ${sexo}12*`], 'TIENDA DE ROPA');
+  const paginas = Math.ceil(RP.lista(sexo, tipo).length / RP.PAGINA); pagina = Math.min(Math.max(1, pagina), paginas);
+  const png = await V.tienda(sexo, tipo, PJ.datos(u).ropa, pagina);
+  return enviarImg(c, png, [`${RP.TIPO_NOMBRE[tipo]} · ${sexoTxt(sexo)} · página ${pagina} de ${paginas}. Cada pieza muestra su código (${sexo}12) y precio.`, paginas > 1 ? `Otra página: *${prefix}tiendaropa ${sexo === 'h' ? 'hombre' : 'mujer'} ${tipo} ${pagina % paginas + 1}*` : '', `Compra: *${prefix}comprarropa ${sexo}12* · Viste: *${prefix}vestir 1 ${sexo}12*`], 'TIENDA DE ROPA');
 }
 
 async function cmdComprar(c, arg) {
@@ -183,7 +184,7 @@ module.exports = {
   name: 'personaje',
   aliases: ['personajes', 'pj'],
   category: 'economia',
-  description: 'Crea personajes hombre/mujer, vístelos con 200+ prendas y míralos en tu perfil y casas (.personaje, .tiendaropa, .vestir)',
+  description: 'Crea personajes hombre/mujer, vístelos con 400+ prendas y míralos en tu perfil y casas (.personaje, .tiendaropa, .vestir)',
   execute: async (sock, jid, msg, ctx) => {
     const prefix = ctx.prefix || '.';
     const partes = String(ctx.texto || '').trim().split(/\s+/);
