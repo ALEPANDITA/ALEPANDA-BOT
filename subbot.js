@@ -13,6 +13,7 @@ if (typeof makeWASocket !== 'function') {
   process.exit(1);
 }
 const pino = require('pino');
+process.env.SUBBOT_ID = process.argv[2] || ''; // PARCHE-SUBBOT2: lib/config.js usa el config.json de ESTE subbot
 const { leerRegistro, guardarRegistro, detenerProcesoSubbot, registrarPresenciaYDecidir } = require('./lib/subbots');
 const { verificarLimiteDescarga, registrarDescarga } = require('./lib/subbot-limits');
 
@@ -140,14 +141,46 @@ async function autoEliminarSubbot(motivo) {
   }, 1000);
 }
 
+const CODIGO_PROPIO = 'ALEPANDA';          // codigo de vinculacion personalizado (8 letras/numeros)
+const MINUTOS_PARA_VINCULAR = 5;            // tiempo para meter el codigo en WhatsApp antes de borrar el subbot
+const MAX_EDAD_MENSAJE_S = 90;              // mensajes mas viejos (historial) se ignoran para no repetir comandos
+
+let sockActual = null;
+let vinculado = false;
+let timerVinculacion = null;
+let intentosReconexion = 0;
+let reinicioPendiente = null;
+
+process.on('unhandledRejection', (e) => console.error(`[subbot ${SUBBOT_ID}] Promesa sin manejar:`, e?.message || e));
+process.on('uncaughtException', (e) => console.error(`[subbot ${SUBBOT_ID}] Error sin manejar:`, e?.message || e));
+
+function programarReinicio(ms) {
+  if (autoEliminado || reinicioPendiente) return;
+  reinicioPendiente = setTimeout(() => {
+    reinicioPendiente = null;
+    iniciarSubbot().catch((err) => {
+      console.error(`[subbot ${SUBBOT_ID}] No pude reiniciar el socket:`, err?.message || err);
+      escribirStatus({ estado: 'reconectando', error: err?.message || String(err) });
+      intentosReconexion++;
+      programarReinicio(Math.min(30000, 2000 * 2 ** intentosReconexion));
+    });
+  }, ms);
+}
+
 async function iniciarSubbot() {
   const { state, saveCreds } = await useMultiFileAuthState(CARPETA_AUTH);
   const necesitaVincular = !state.creds.registered;
-  const { version } = await fetchLatestWaWebVersion();
+
+  // Si no se puede consultar la ultima version de WhatsApp Web, se usa la que trae la libreria (antes el subbot se caia aqui)
+  let version = null;
+  try { version = (await fetchLatestWaWebVersion()).version; } catch (err) { console.error(`[subbot ${SUBBOT_ID}] Version de WhatsApp no disponible, uso la de la libreria:`, err?.message || err); }
+
+  // El socket anterior (si habia uno) se suelta por completo: asi nunca quedan 2 sockets vivos peleando
+  if (sockActual) { try { sockActual.ev.removeAllListeners(); } catch (_) { /* ya cerrado */ } try { sockActual.end(undefined); } catch (_) { /* ya cerrado */ } }
 
   const sock = makeWASocket({
     auth: state,
-    version,
+    ...(version ? { version } : {}),
     printQRInTerminal: false,
     logger: pino({ level: 'silent' }),
     browser: Browsers.ubuntu('Chrome'),
@@ -155,91 +188,94 @@ async function iniciarSubbot() {
     connectTimeoutMs: 60000,
     keepAliveIntervalMs: 10000
   });
+  sockActual = sock;
 
   let pidiendoCodigo = false;
-  let vinculadoConExito = false;
+  let codigoPedido = false;
 
   async function pedirCodigoDeVinculacion() {
-    if (pidiendoCodigo) return;
+    if (pidiendoCodigo || codigoPedido || vinculado) return;
     pidiendoCodigo = true;
-
     let codigo = null;
     let ultimoError = null;
 
-    for (let intento = 1; intento <= 5 && !codigo; intento++) {
+    for (let intento = 1; intento <= 6 && !codigo; intento++) {
       try {
-        if (intento > 1) await new Promise(resolve => setTimeout(resolve, 3000 * intento));
-        codigo = await sock.requestPairingCode(NUMERO_PARA_CODIGO.trim(), 'ALEPANDA');
+        if (intento > 1) await new Promise((r) => setTimeout(r, 2500 * intento));
+        if (sockActual !== sock) { pidiendoCodigo = false; return; } // este socket ya no es el vigente
+        // Primero el codigo ALEPANDA; si esta version de la libreria no lo acepta, se pide uno normal para no quedarte sin vincular
+        codigo = intento <= 3 ? await sock.requestPairingCode(NUMERO_PARA_CODIGO.trim(), CODIGO_PROPIO) : await sock.requestPairingCode(NUMERO_PARA_CODIGO.trim());
       } catch (err) {
         ultimoError = err;
         console.error(`[subbot ${SUBBOT_ID}] Intento ${intento} de pedir codigo fallo:`, err?.message || err);
       }
     }
-
     pidiendoCodigo = false;
 
     if (!codigo) {
       escribirStatus({ estado: 'error', error: ultimoError?.message || 'No se pudo obtener el codigo despues de varios intentos' });
-      console.error(`[subbot ${SUBBOT_ID}] Error pidiendo codigo tras varios intentos:`, ultimoError);
       return;
     }
-
-    escribirStatus({ estado: 'esperando_codigo', codigo });
+    codigoPedido = true;
+    escribirStatus({ estado: 'esperando_codigo', codigo, expira: Date.now() + MINUTOS_PARA_VINCULAR * 60000 });
     console.log(`[subbot ${SUBBOT_ID}] Codigo de vinculacion: ${codigo}`);
 
-    // Si en 1 minuto no completaron la vinculacion (connection nunca llega a
-    // 'open'), este subbot se elimina solo -- asi no quedan sesiones a medias
-    // ocupando espacio y procesos sin usar.
-    setTimeout(() => {
-      if (!vinculadoConExito) {
-        autoEliminarSubbot('no se vinculo dentro de 1 minuto');
-      }
-    }, 60 * 1000);
+    // Un solo reloj para toda la vinculacion (no se reinicia si el socket se reconecta)
+    if (!timerVinculacion) {
+      timerVinculacion = setTimeout(() => { if (!vinculado) autoEliminarSubbot(`no se vinculo dentro de ${MINUTOS_PARA_VINCULAR} minutos`); }, MINUTOS_PARA_VINCULAR * 60000);
+    }
   }
 
   sock.ev.on('creds.update', saveCreds);
 
   let procesoDeVinculacionIniciado = false;
+  const arrancarVinculacion = () => { if (necesitaVincular && NUMERO_PARA_CODIGO && !procesoDeVinculacionIniciado) { procesoDeVinculacionIniciado = true; pedirCodigoDeVinculacion(); } };
+  // Normalmente el codigo se pide cuando llega el "qr" interno. Si por alguna razon nunca llega, a los 8 s se intenta igual.
+  if (necesitaVincular) setTimeout(() => { if (sockActual === sock) arrancarVinculacion(); }, 8000);
 
   sock.ev.on('connection.update', (update) => {
     const { connection, lastDisconnect, qr } = update;
-
-    // El codigo de vinculacion SOLO se puede pedir cuando llega el "qr" interno de Baileys
-    // (aunque no lo usemos para escanear, es la señal de que el handshake avanzo lo
-    // suficiente para que el socket pueda enviar la solicitud). Pedirlo antes -- ya sea
-    // de inmediato al crear el socket, o en connection === 'connecting' -- truena con
-    // "Error: Connection Closed" (428 Precondition Required) porque el socket todavia
-    // no esta listo para mandar nada.
-    if (necesitaVincular && NUMERO_PARA_CODIGO && qr && !procesoDeVinculacionIniciado) {
-      procesoDeVinculacionIniciado = true;
-      pedirCodigoDeVinculacion();
-    }
+    if (qr) arrancarVinculacion();
 
     if (connection === 'open') {
-      vinculadoConExito = true;
-      escribirStatus({ estado: 'conectado', numero: sock.user?.id?.split(':')[0] || null });
+      vinculado = true;
+      intentosReconexion = 0;
+      if (timerVinculacion) { clearTimeout(timerVinculacion); timerVinculacion = null; }
+      escribirStatus({ estado: 'conectado', numero: sock.user?.id?.split(':')[0]?.split('@')[0] || null });
       console.log(`[subbot ${SUBBOT_ID}] Conectado correctamente.`);
-      // .cerrar <tiempo>: el subbot tambien abre solo los grupos que el cerro con tiempo
       try { require('./lib/cierre-grupos').iniciarVigilanteCierres(sock); } catch (err) { console.error(`[subbot ${SUBBOT_ID}] No pude iniciar el vigilante de cierres:`, err.message); }
     }
 
     if (connection === 'close') {
       const codigoError = lastDisconnect?.error?.output?.statusCode;
-      const desconectadoPermanente = codigoError === DisconnectReason.loggedOut;
-
-      if (desconectadoPermanente) {
-        console.log(`[subbot ${SUBBOT_ID}] Sesion cerrada (logout). Auto-eliminando...`);
+      console.log(`[subbot ${SUBBOT_ID}] Conexion cerrada (codigo ${codigoError || '?'}): ${lastDisconnect?.error?.message || ''}`);
+      if (codigoError === DisconnectReason.loggedOut) {
         autoEliminarSubbot('sesion cerrada (logout)');
-      } else {
-        escribirStatus({ estado: 'reconectando' });
-        iniciarSubbot();
+        return;
       }
+      if (codigoError === DisconnectReason.connectionReplaced) {
+        escribirStatus({ estado: 'error', error: 'Ese numero se abrio en otro lugar (conexion reemplazada).' });
+        return;
+      }
+      let previo = {}; try { previo = JSON.parse(fs.readFileSync(RUTA_STATUS, 'utf-8')); } catch (_) { /* sin status previo */ }
+      escribirStatus({ ...previo, estado: vinculado || !necesitaVincular ? 'reconectando' : 'esperando_codigo' });
+      intentosReconexion++;
+      programarReinicio(codigoError === DisconnectReason.restartRequired ? 500 : Math.min(30000, 1500 * 2 ** Math.min(intentosReconexion, 5)));
     }
   });
 
   sock.ev.on('messages.upsert', async ({ messages }) => {
-    const msg = messages[0];
+    for (const msg of messages || []) {
+      try { await manejarMensaje(sock, msg); } catch (err) { console.error(`[subbot ${SUBBOT_ID}] Error con un mensaje:`, err); }
+    }
+  });
+}
+
+async function manejarMensaje(sock, msg) {
     if (!msg?.message) return;
+    // Mensajes viejos (historial que llega al conectar) no se ejecutan otra vez
+    const ts = Number(msg.messageTimestamp?.low ?? msg.messageTimestamp ?? 0);
+    if (ts && Date.now() / 1000 - ts > MAX_EDAD_MENSAJE_S) return;
 
     // Usuarios bloqueados con .bloquear: se ignoran (los mensajes del propio dueño del subbot no)
     try {
@@ -327,11 +363,10 @@ async function iniciarSubbot() {
     } catch (err) {
       console.error(`[subbot ${SUBBOT_ID}] Error en comando "${nombreComando}":`, err);
     }
-  });
 }
 
-iniciarSubbot().catch(err => {
-  console.error(`[subbot ${SUBBOT_ID}] Error fatal al iniciar:`, err);
-  escribirStatus({ estado: 'error', error: err.message });
-  process.exit(1);
+iniciarSubbot().catch((err) => {
+  console.error(`[subbot ${SUBBOT_ID}] Error al iniciar (se reintenta):`, err);
+  escribirStatus({ estado: 'reconectando', error: err.message });
+  programarReinicio(5000);
 });

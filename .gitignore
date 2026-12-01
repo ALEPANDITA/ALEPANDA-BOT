@@ -89,3 +89,4 @@ auth
 auth_info
 *session*/
 tmp
+database.respaldo.json

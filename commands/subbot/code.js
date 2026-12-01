@@ -1,4 +1,30 @@
-const { leerStatus, contarSubbotsDe, crearSubbotCompleto, buscarSubbotActivoDeNumero } = require('../../lib/subbots');
+const fs = require('fs');
+const path = require('path');
+const { leerStatus, leerRegistro, guardarRegistro, contarSubbotsDe, crearSubbotCompleto, buscarSubbotActivoDeNumero, detenerProcesoSubbot, obtenerEstadosPM2, CARPETA_SUBBOTS } = require('../../lib/subbots');
+
+const MIN_OBSOLETO_MS = 7 * 60 * 1000; // un subbot sin conectar y sin dar señales de vida en 7 min se considera atascado
+
+// Borra los intentos atascados (nunca se conectaron y ya no hacen nada) para que no bloqueen un .code nuevo
+async function limpiarAtascados({ numero = null, creadoPor = null } = {}) {
+  const registro = leerRegistro();
+  const pm2 = await obtenerEstadosPM2();
+  let borrados = 0;
+  for (const [id, info] of Object.entries(registro.subbots)) {
+    if (numero && (info.numero || '').replace(/[^0-9]/g, '') !== numero) continue;
+    if (creadoPor && info.creadoPor !== creadoPor) continue;
+    const st = leerStatus(id);
+    if (st?.estado === 'conectado') continue;
+    const ultima = st?.actualizado || info.creado || 0;
+    const procesoVivo = pm2[info.nombreProceso] === 'online';
+    if (procesoVivo && Date.now() - ultima < MIN_OBSOLETO_MS) continue;
+    delete registro.subbots[id];
+    try { fs.rmSync(path.join(CARPETA_SUBBOTS, id), { recursive: true, force: true }); } catch (_) { /* ya no estaba */ }
+    detenerProcesoSubbot(info.nombreProceso).catch(() => {});
+    borrados++;
+  }
+  if (borrados) guardarRegistro(registro);
+  return borrados;
+}
 
 const LIMITE_POR_PERSONA = 10;
 
@@ -51,13 +77,17 @@ module.exports = {
     // trabajamos con lo que quede.
     const partes = texto.trim().split(/\s+/);
     partes.shift();
+    if (/^(limpiar|reset|reiniciar)$/i.test(partes[0] || '')) {
+      const n = await limpiarAtascados({ creadoPor: remitente });
+      return sock.sendMessage(jid, { text: n ? `🧹 Limpié ${n} intento(s) de subbot que se habían quedado atascados. Ya puedes usar ${prefix}code de nuevo.` : `No tenías subbots atascados. Los que están conectados no se tocan (para quitarlos usa ${prefix}desconectar dentro de su chat).` }, { quoted: msg });
+    }
     const argumento = partes.join(' ').replace(/[^0-9]/g, '');
 
     // Si no se especifica numero, usamos el del propio remitente automaticamente.
     const numeroAutomatico = !argumento;
     let numero = argumento || remitente.split('@')[0];
 
-    const pareceLid = numeroAutomatico && jid.endsWith('@g.us') && remitente.endsWith('@lid');
+    const pareceLid = numeroAutomatico && remitente.endsWith('@lid');
 
     if (pareceLid) {
       const numeroReal = await intentarResolverNumeroReal(sock, jid, msg, remitente);
@@ -79,6 +109,7 @@ module.exports = {
       }, { quoted: msg });
     }
 
+    await limpiarAtascados({ numero });
     const activo = buscarSubbotActivoDeNumero(numero);
     if (activo) {
       const nombreEstado = {
@@ -110,24 +141,25 @@ module.exports = {
       const { id, nombreProceso } = await crearSubbotCompleto(numero, remitente, 'serbot');
 
       let status = null;
-      for (let intento = 0; intento < 20; intento++) {
+      for (let intento = 0; intento < 30; intento++) {
         await esperar(3000);
         status = leerStatus(id);
         if (status?.codigo || status?.estado === 'error') break;
       }
 
       if (!status || !status.codigo) {
+        await limpiarAtascados({ numero });
         return sock.sendMessage(jid, {
-          text: `⚠️ No se pudo generar el codigo a tiempo${status?.estado ? ` (estado: ${status.estado})` : ''}. Vuelve a intentar en un momento con ${prefix}code ${numero}`
+          text: `⚠️ No se pudo generar el codigo${status?.error ? ` (${String(status.error).slice(0, 120)})` : status?.estado ? ` (estado: ${status.estado})` : ''}.\n\nRevisa que el numero ${numero} sea correcto (con codigo de pais, sin + ni espacios) y vuelve a intentar con ${prefix}code ${numero}`
         }, { quoted: msg });
       }
 
       await sock.sendMessage(jid, {
         text: `✅ Tu subbot fue creado (ID: *${id}*)\n\n` +
-          `Ve a WhatsApp del numero ${numero} → Ajustes → Dispositivos vinculados → Vincular con numero de telefono, y cuando te pida el codigo, copia y pega el siguiente mensaje (dentro de los proximos minutos):`
+          `Ve a WhatsApp del numero ${numero} → Ajustes → Dispositivos vinculados → Vincular con numero de telefono, y cuando te pida el codigo, escribe el siguiente codigo (tienes unos 5 minutos):`
       }, { quoted: msg });
 
-      await sock.sendMessage(jid, { text: status.codigo });
+      await sock.sendMessage(jid, { text: String(status.codigo) });
 
       await sock.sendMessage(jid, {
         text: `Una vez vinculado, seras automaticamente el owner de ese subbot (podras usar ahi comandos como ${prefix}restart, ${prefix}setapikey, etc, sin afectar al bot principal).\n\n` +
