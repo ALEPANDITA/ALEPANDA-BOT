@@ -24,6 +24,7 @@ module.exports = {
     }
 
     config.halloween = prender;
+    if (prender) config.navidad = false; // Halloween y Navidad no van juntos
     guardarConfig(config);
     refrescarHalloween();
 
