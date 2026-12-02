@@ -24,10 +24,10 @@ module.exports = {
     // Doble seguro (index.js ya filtra): quien no sea owner no recibe NADA.
     if (!(await esOwnerBot(sock, leerConfig(), msg))) return;
 
-    const emojiComando = leerConfig().menuEmoji || '🪄';
+    const emojiComando = leerConfig().menuEmoji || null; // null = el emoji por defecto de cada tema
     const secciones = seccionesOwner(comandos);
     const total = secciones.reduce((n, s) => n + s.lista.length, 0);
-    const E = estiloMenu(temaMenuActual());
+    const E = estiloMenu(temaMenuActual(), true);
 
     let texto = `${E.banner('MENU OWNER', 'Solo para el Alfa del clan', false)}\n\n`;
     texto += `${E.caja(E.tituloDatos, [

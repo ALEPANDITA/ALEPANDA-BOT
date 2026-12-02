@@ -66,7 +66,7 @@ module.exports = {
     } catch (err) { console.error('[registro] No pude revisar el registro para el menu:', err && err.message ? err.message : err); }
 
     const categorias = {};
-    const emojiComando = leerConfig().menuEmoji || "🪄";
+    const emojiComando = leerConfig().menuEmoji || null; // null = el emoji por defecto de cada tema
 
     for (const comando of comandos.values()) {
       if (esComandoOwner(comando)) continue; // los de owner van en .menuowner
