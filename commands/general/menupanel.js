@@ -2,6 +2,7 @@
 // Comando NUEVO e independiente: el .menu de siempre no se toca.
 const { leerConfig } = require('../../lib/config');
 const { esComandoOwner } = require('../../lib/menuowner');
+const { agrupar } = require('../../lib/menu-datos');
 const menuMedia = require('../../lib/menumedia');
 const { enviarMenuPanel } = require('../../lib/menu-panel');
 
@@ -24,15 +25,7 @@ module.exports = {
       }
     } catch (err) { console.error('[menupanel] registro:', err && err.message ? err.message : err); }
 
-    const categorias = {};
-    for (const comando of comandos.values()) {
-      if (esComandoOwner(comando)) continue;
-      const cat = comando.category || 'general';
-      if (!categorias[cat]) categorias[cat] = [];
-      if (!categorias[cat].some((c) => c.name === comando.name)) categorias[cat].push(comando);
-    }
-    for (const cat of Object.keys(categorias)) categorias[cat].sort((a, b) => a.name.localeCompare(b.name, 'es'));
-    const orden = [...ordenCategorias.filter((c) => categorias[c]), ...Object.keys(categorias).filter((c) => !ordenCategorias.includes(c))];
+    const { categorias, categoriasOrdenadas: orden } = agrupar(comandos, esComandoOwner);
 
     try {
       await enviarMenuPanel({ sock, jid, categorias, orden, prefix, rutaImagen: menuMedia.rutaParaMenu(jid) });

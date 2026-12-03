@@ -2,6 +2,7 @@ const { error: cajaError } = require('../../lib/estilo');
 
 module.exports = {
   name: 'happy',
+  aliases: ['feliz'],
   category: 'anime',
   description: 'Muestra un gif o imagen de felicidad (menciona o responde a alguien).',
   execute: async (sock, jid, msg, { texto, prefix }) => {

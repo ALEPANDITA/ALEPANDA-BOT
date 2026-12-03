@@ -3,7 +3,7 @@ const { advertencia, error: cajaError } = require('../../lib/estilo');
 
 module.exports = {
   name: 'thinkhard',
-  aliases: ['pensar'],
+  aliases: ['pensar', 'think'],
   category: 'anime',
   description: 'Reacción de pensar profundamente. Uso: .thinkhard @usuario',
   execute: async (sock, jid, msg, { texto, prefix }) => {

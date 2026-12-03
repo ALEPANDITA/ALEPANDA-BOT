@@ -30,7 +30,6 @@ const reacciones = [
   { name: 'smoke', emoji: '🚬', desc: 'Fumar', action: 'fuma con' },
   { name: 'spit', emoji: '💦', desc: 'Escupir', action: 'le escupe a' },
   { name: 'step', emoji: '👣', desc: 'Pisar', action: 'pisa a' },
-  { name: 'think', emoji: '🤔', desc: 'Pensar', action: 'piensa en' },
   { name: 'walk', emoji: '🚶', desc: 'Caminar', action: 'camina con' },
   { name: 'eat', emoji: '🍽️', desc: 'Comer', action: 'come con' },
   { name: 'wink', emoji: '😉', desc: 'Guiñar el ojo', action: 'le guiña el ojo a' },

@@ -67,7 +67,7 @@ module.exports = {
       await enviarSonoro(sock, jid, brat);
       if (brat.vozUsada && brat.vozUsada !== brat.vozPedida) {
         console.warn(`[brat2] la voz "${voz}" (${brat.vozPedida}) no esta disponible en el servidor; se uso ${brat.vozUsada}`);
-        await responder(`⚠️ La voz *${voz}* no está lista en el servidor (falta instalarle algo) y usé una parecida.`);
+        await responder(`⚠️ La voz *${voz}* no respondió (si es una voz de Google, el servidor no pudo conectarse a Google; si es otra, falta instalarle algo) y usé la de *jorge*.`);
       }
     } catch (err) {
       console.error('[brat2]', err);

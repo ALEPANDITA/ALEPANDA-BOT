@@ -2,6 +2,7 @@ const { enviarReaccion } = require('../../lib/animereact');
 
 module.exports = {
   name: 'kiss',
+  aliases: ['beso'],
   category: 'anime',
   description: 'le da un beso con un gif de anime (menciona o responde a la persona)',
   execute: (sock, jid, msg) => enviarReaccion(sock, jid, msg, {

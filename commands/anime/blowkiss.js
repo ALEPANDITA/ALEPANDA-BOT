@@ -3,7 +3,7 @@ const { error: cajaError } = require('../../lib/estilo');
 
 module.exports = {
   name: 'snuggle',
-  aliases: ['acurrucar', 'acurrucarse'],
+  aliases: ['acurrucar', 'acurrucarse', 'cuddle'],
   category: 'anime',
   description: 'Reacción anime de acurrucarse. Uso: .snuggle [@usuario]',
   execute: async (sock, jid, msg, { texto, prefix }) => {

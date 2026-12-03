@@ -13,7 +13,7 @@ function normalizar(texto) {
 
 module.exports = {
   name: 'cmd',
-  aliases: ['code', 'fuente'],
+  aliases: ['fuente'],
   category: 'owner',
   description: 'Solo owner: lista todos los comandos, o manda el .js de uno. Uso: .cmd [nombre]',
   execute: async (sock, jid, msg, { texto, prefix, comandos }) => {

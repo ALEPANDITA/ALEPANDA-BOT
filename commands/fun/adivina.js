@@ -2,6 +2,7 @@ const { iniciarJuego, obtenerJuego, terminarJuego } = require('../../lib/juegos'
 
 module.exports = {
   name: 'adivina',
+  aliases: ['genio'],
   category: 'fun',
   description: 'Adivina el numero secreto (1-100)',
   execute: async (sock, jid, msg, { prefix }) => {

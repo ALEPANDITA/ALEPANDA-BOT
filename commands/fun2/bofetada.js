@@ -2,7 +2,7 @@ const { advertencia, error: cajaError } = require('../../lib/estilo');
 
 module.exports = {
   name: 'bofetada',
-  aliases: ['slap'],
+  aliases: [],
   category: 'fun2',
   description: 'Genera una imagen de bofetada. Uso: .bofetada [@usuario1] [@usuario2]',
   execute: async (sock, jid, msg, { texto, prefix }) => {

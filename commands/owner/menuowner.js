@@ -35,7 +35,7 @@ module.exports = {
       `${E.ic.tecnicas} Comandos de owner: ${total}`
     ])}\n\n`;
 
-    for (const sec of secciones) texto += bloque(E, sec.emoji, sec.titulo, sec.lista, prefix, emojiComando, limpiarDescripcion);
+    for (const sec of secciones) texto += bloque(E, sec.emoji, sec.titulo, sec.lista, prefix, emojiComando, limpiarDescripcion, { modo: 'owner' });
 
     texto += E.cierreCorto();
 

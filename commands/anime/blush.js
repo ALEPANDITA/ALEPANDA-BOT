@@ -2,6 +2,7 @@ const { error: cajaError } = require('../../lib/estilo');
 
 module.exports = {
   name: 'blush',
+  aliases: ['sonrojo'],
   category: 'anime',
   description: 'Se sonroja con un gif/imagen de anime (menciona o responde a la persona)',
   execute: async (sock, jid, msg, { prefix }) => {

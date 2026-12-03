@@ -64,7 +64,7 @@ const tts = {
   category: 'tools',
   description: 'Texto a voz. Uso: .tts hola mundo   o   .tts en hello (idioma al inicio)',
   execute: async (sock, jid, msg, { texto, prefix }) => {
-    let t = String(texto || '').trim(), lang = 'es';
+    let t = String(texto || '').trim().split(/\s+/).slice(1).join(' '), lang = 'es'; // texto trae el comando al inicio
     const c = msg.message || {};
     const q = ((c.extendedTextMessage || {}).contextInfo || {}).quotedMessage;
     const partes = t.split(/\s+/);
@@ -109,7 +109,7 @@ async function subir(buf, nombre, mime) {
 
 const tourl = {
   name: 'tourl',
-  aliases: ['upload', 'subir', 'enlace'],
+  aliases: ['upload', 'subir'],
   category: 'tools',
   description: 'Sube una imagen, video, audio o documento y te da un enlace. Responde al archivo con .tourl',
   execute: async (sock, jid, msg, { prefix }) => {

@@ -25,14 +25,14 @@ function resolver(eleccion) { return lanzar(); }
 
 module.exports = {
   name: 'moneda',
-  aliases: ['volado', 'coin', 'cf'],
+  aliases: ['volado', 'coin', 'cf', 'apostar', 'coinflip', 'flip'],
   category: 'casino',
   description: `Volado animado: cara o cruz paga 1 a 1 (ojo: 3% cae de canto). Ej: .moneda 100 cara. Minimo $${MINIMO}`,
   _resolver: resolver,
   execute: async (sock, jid, msg, { prefix, texto }) => {
     const remitente = msg.key.participant || msg.key.remoteJid;
     const partes = texto.trim().split(/\s+/).slice(1).map((p) => p.toLowerCase());
-    const eleccion = partes.map((p) => ALIAS[p] || p).find((p) => LADOS[p]) || null;
+    const eleccion = partes.map((p) => ALIAS[p] || p).find((p) => LADOS[p]) || 'cara';
     const apuesta = partes.map((p) => (/^\d+$/.test(p) ? parseInt(p, 10) : NaN)).find((n) => n > 0);
 
     if (!eleccion || !apuesta) {

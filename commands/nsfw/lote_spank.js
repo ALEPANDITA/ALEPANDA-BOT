@@ -29,6 +29,7 @@ const tabla = [
   },
   {
     name: 'sixnine',
+    aliases: ['sixtynine', '69'],
     emoji: '💦',
     desc: 'Posición donde ambos se estimulan oralmente al mismo tiempo.',
     conObj: (yo, el) => `@${yo} hace un 69 con @${el}`,
@@ -281,6 +282,7 @@ function getRandomLocalGif(commandName) {
 
 module.exports = tabla.map(r => ({
   name: r.name,
+  aliases: r.aliases || [],
   category: 'nsfw',
   description: `${r.desc} Uso: .${r.name} [@usuario]`,
   execute: async (sock, jid, msg, { prefix }) => {

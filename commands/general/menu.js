@@ -2,6 +2,7 @@ const { leerConfig } = require('../../lib/config');
 const { caja } = require('../../lib/estilo');
 const { temaMenuActual, estiloMenu, categoria } = require('../../lib/menu-temas');
 const { esComandoOwner } = require('../../lib/menuowner');
+const { agrupar, pistasDe } = require('../../lib/menu-datos');
 const fs = require('fs');
 const path = require('path');
 
@@ -65,26 +66,9 @@ module.exports = {
       }
     } catch (err) { console.error('[registro] No pude revisar el registro para el menu:', err && err.message ? err.message : err); }
 
-    const categorias = {};
-    const emojiComando = leerConfig().menuEmoji || null; // null = el emoji por defecto de cada tema
-
-    for (const comando of comandos.values()) {
-      if (esComandoOwner(comando)) continue; // los de owner van en .menuowner
-      const cat = comando.category || 'general';
-      if (!categorias[cat]) categorias[cat] = [];
-      if (!categorias[cat].some((c) => c.name === comando.name)) {
-        categorias[cat].push(comando);
-      }
-    }
-
-    const categoriasOrdenadas = [
-      ...ordenCategorias.filter((cat) => categorias[cat]),
-      ...Object.keys(categorias).filter((cat) => !ordenCategorias.includes(cat))
-    ];
-
-    for (const cat of Object.keys(categorias)) {
-      categorias[cat].sort((a, b) => a.name.localeCompare(b.name, 'es'));
-    }
+    const emojiComando = leerConfig().menuEmoji || String.fromCodePoint(0x1FA84);
+    const { categorias, categoriasOrdenadas } = agrupar(comandos, esComandoOwner);
+    const pistas = pistasDe(comandos, prefix);
 
     const totalComandos = Object.values(categorias).reduce((acc, arr) => acc + arr.length, 0);
     const totalPaginas = categoriasOrdenadas.length;
@@ -109,7 +93,7 @@ module.exports = {
       const E = estiloMenu(temaMenuActual());
       const cat = categoriasOrdenadas[paginaSolicitada - 1];
       let texto2 = `${E.pagina(paginaSolicitada, totalPaginas)}\n\n`;
-      texto2 += categoria(E, cat, categorias[cat], prefix, emojiComando);
+      texto2 += categoria(E, cat, categorias[cat], prefix, emojiComando, pistas);
       texto2 += `${E.sepNav}\n`;
       if (paginaSolicitada > 1) texto2 += `${E.nav.ant} Anterior: ${prefix}menu${paginaSolicitada - 1}\n`;
       if (paginaSolicitada < totalPaginas) texto2 += `${E.nav.sig} Siguiente: ${prefix}menu${paginaSolicitada + 1}\n`;
@@ -135,7 +119,7 @@ module.exports = {
     texto3 += `${E.ic.partes} ¿Prefieres verlo por partes? Escribe ${prefix}menu1 hasta ${prefix}menu${totalPaginas} (una categoria a la vez).\n\n`;
 
     for (const cat of categoriasOrdenadas) {
-      texto3 += categoria(E, cat, categorias[cat], prefix, emojiComando);
+      texto3 += categoria(E, cat, categorias[cat], prefix, emojiComando, pistas);
     }
 
     texto3 += E.cierre(prefix);

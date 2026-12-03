@@ -9,7 +9,7 @@ const { exito, advertencia, error: cajaError, caja } = require('../../lib/estilo
 
 module.exports = {
   name: 'subircambios',
-  aliases: ['pushgit', 'subirgit', 'gitpush', 'subir'],
+  aliases: ['pushgit', 'subirgit', 'gitpush'],
   category: 'owner',
   description: 'Sube los cambios/comandos nuevos a GitHub directo desde WhatsApp, revisando sintaxis antes (solo owner)',
   execute: async (sock, jid, msg, { prefix, texto }) => {

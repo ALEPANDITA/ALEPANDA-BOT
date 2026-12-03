@@ -2,6 +2,7 @@ const { error: cajaError } = require('../../lib/estilo');
 
 module.exports = {
   name: 'lick',
+  aliases: ['lamer'],
   category: 'anime',
   description: 'Lame a alguien con un gif/imagen de anime. Uso: .lick @usuario (o respondiendo a un mensaje)',
   execute: async (sock, jid, msg, { prefix }) => {

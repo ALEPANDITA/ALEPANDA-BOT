@@ -206,6 +206,7 @@ async function startBot() {
     if (connection === 'open') {
       const { iniciarVigilanteConexion } = require('./lib/vigilanteConexion');
       iniciarVigilanteConexion(sock);
+      try { require('./lib/moderacion').iniciar(sock); } catch (e) { console.error('[moderacion]', e.message); } // PARCHE-MODERACION
       console.log(chalk.green.bold('✅ Bot conectado correctamente (ETAPA 5 - COMPLETA)'));
 
       if (intervaloSubastas) clearInterval(intervaloSubastas);
@@ -286,6 +287,7 @@ async function startBot() {
     const config = leerConfig();
     const db = leerDB();
     const grupo = getGrupo(db, jid);
+    try { await require('./lib/moderacion').alEntrar(sock, jid, participants, action); } catch (e) { console.error('[moderacion]', e.message); } // PARCHE-MODERACION
 
     let metadata;
     try {
@@ -737,6 +739,8 @@ async function startBot() {
           return;
         }
       }
+
+      try { if (await require('./lib/moderacion').revisar({ sock, jid, msg, texto, grupo, remitente })) return; } catch (e) { console.error('[moderacion]', e.message); } // PARCHE-MODERACION
 
       if (texto && grupo.simonAutomatico && !bloqueado) {
         const { registrarMensaje, evaluarIntervencionSimon } = require('./lib/simonWatcher');
