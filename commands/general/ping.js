@@ -1,90 +1,59 @@
-const path = require('path');
-
-const CENTRO_X = (630 + 985) / 2;
-const DESPLAZAMIENTO_Y = 10; // si los numeros siguen viendose desalineados, ajusta este valor
-
-const CAJAS = [
-  { clave: 'latencia', y1: 505, y2: 590 },
-  { clave: 'uptime', y1: 700, y2: 785 },
-  { clave: 'rambot', y1: 897, y2: 982 },
-  { clave: 'heap', y1: 1094, y2: 1179 }
-];
-
-// Jimp no trae una version "bold" de sus fuentes, asi que simulamos negrita
-// dibujando el mismo texto varias veces con micro-desplazamientos de 1px
-// alrededor del centro. Esto engorda el trazo sin cambiar el tamano de letra.
-function imprimirGrueso(imagen, fuente, x, y, texto) {
-  const offsets = [
-    [0, 0], [1, 0], [-1, 0], [0, 1], [0, -1],
-    [1, 1], [-1, -1], [1, -1], [-1, 1]
-  ];
-  for (const [dx, dy] of offsets) {
-    imagen.print(fuente, x + dx, y + dy, texto);
-  }
-}
+const fs = require('fs');
+const os = require('os');
 
 function formatearUptime(segundos) {
-  const h = Math.floor(segundos / 3600);
+  const d = Math.floor(segundos / 86400);
+  const h = Math.floor((segundos % 86400) / 3600);
   const m = Math.floor((segundos % 3600) / 60);
   const s = Math.floor(segundos % 60);
+  if (d > 0) return `${d}d ${h}h ${m}m`;
   if (h > 0) return `${h}h ${m}m`;
   if (m > 0) return `${m}m ${s}s`;
   return `${s}s`;
 }
 
-function obtenerTimestampMs(msg) {
-  const ts = msg.messageTimestamp;
-  const segundos = typeof ts === 'object' && ts !== null
-    ? Number(ts.low ?? (ts.toNumber ? ts.toNumber() : ts))
-    : Number(ts);
-  return segundos * 1000;
+const mb = (bytes) => `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+const gb = (bytes) => `${(bytes / 1024 / 1024 / 1024).toFixed(1)} GB`;
+
+// RAM del servidor: en Linux se usa MemAvailable (lo que de verdad queda libre, contando la cache).
+function ramServidor() {
+  const total = os.totalmem();
+  let libre = os.freemem();
+  try {
+    const m = fs.readFileSync('/proc/meminfo', 'utf8').match(/MemAvailable:\s+(\d+)\s*kB/);
+    if (m) libre = Number(m[1]) * 1024;
+  } catch (_) { /* sin /proc: se queda con freemem */ }
+  const usada = total - libre;
+  return `${gb(usada)} / ${gb(total)} (${Math.round((usada / total) * 100)}%)`;
 }
 
 module.exports = {
   name: 'ping',
   category: 'general',
-  description: 'Muestra la latencia y el estado del bot con una tarjeta visual',
+  description: 'Muestra el ping en ms y el estado del bot (RAM y tiempo activo)',
   execute: async (sock, jid, msg) => {
-    const latenciaMs = Date.now() - obtenerTimestampMs(msg);
+    // Primero se manda el mensaje al instante y se mide cuanto tardo en enviarse.
+    const inicio = Date.now();
+    const enviado = await sock.sendMessage(jid, { text: '🏓 *Pong!*' }, { quoted: msg });
+    const ping = Date.now() - inicio;
 
     const mem = process.memoryUsage();
-    const valores = {
-      latencia: `${latenciaMs}ms`,
-      uptime: formatearUptime(process.uptime()),
-      rambot: `${(mem.rss / 1024 / 1024).toFixed(1)} MB`,
-      heap: `${(mem.heapUsed / 1024 / 1024).toFixed(1)} MB`
-    };
+    const texto = [
+      '🏓 *Pong!*',
+      '',
+      `⚡ *Ping:* ${ping} ms`,
+      `⏱️ *Activo:* ${formatearUptime(process.uptime())}`,
+      `🧠 *RAM del bot:* ${mb(mem.rss)}`,
+      `📦 *Heap:* ${mb(mem.heapUsed)}`,
+      `💾 *RAM del servidor:* ${ramServidor()}`
+    ].join('\n');
 
+    // Despues se edita ese mismo mensaje con los datos (si no se puede editar, se manda aparte).
     try {
-      const Jimp = require('jimp');
-      const imagen = await Jimp.read(path.join(__dirname, '..', '..', 'assets', 'pingcard.png'));
-      const fuenteGrande = await Jimp.loadFont(Jimp.FONT_SANS_64_WHITE);
-      const fuenteChica = await Jimp.loadFont(Jimp.FONT_SANS_32_WHITE);
-      const ANCHO_MAXIMO = 325;
-
-      for (const caja of CAJAS) {
-        const texto = valores[caja.clave];
-
-        let fuente = fuenteGrande;
-        let anchoTexto = Jimp.measureText(fuente, texto);
-
-        if (anchoTexto > ANCHO_MAXIMO) {
-          fuente = fuenteChica;
-          anchoTexto = Jimp.measureText(fuente, texto);
-        }
-
-        const altoTexto = Jimp.measureTextHeight(fuente, texto, anchoTexto);
-        const cy = (caja.y1 + caja.y2) / 2;
-        imprimirGrueso(imagen, fuente, CENTRO_X - anchoTexto / 2, cy - altoTexto / 2 + DESPLAZAMIENTO_Y, texto);
-      }
-
-      const buffer = await imagen.getBufferAsync(Jimp.MIME_PNG);
-      await sock.sendMessage(jid, { image: buffer, caption: '🏓 *Pong!*' }, { quoted: msg });
+      if (!enviado || !enviado.key) throw new Error('sin clave del mensaje');
+      await sock.sendMessage(jid, { text: texto, edit: enviado.key });
     } catch (err) {
-      console.error('Error generando la tarjeta de ping:', err);
-      await sock.sendMessage(jid, {
-        text: `🏓 Pong!\nLatencia: ${valores.latencia}\nUptime: ${valores.uptime}\nRAM bot: ${valores.rambot}\nHeap usado: ${valores.heap}`
-      }, { quoted: msg });
+      await sock.sendMessage(jid, { text: texto }, { quoted: msg });
     }
   }
 };
