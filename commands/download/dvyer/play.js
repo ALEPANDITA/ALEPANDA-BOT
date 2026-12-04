@@ -59,8 +59,7 @@ module.exports = {
       `🎵 *${video.title}*\n` +
       `👤 Canal: ${video.author || 'Desconocido'}\n` +
       `⏱️ Duracion: ${formatearDuracion(video.duration)}\n` +
-      `👁️ Vistas: ${formatearVistas(video.views)}\n\n` +
-      `⬇️ Descargando ${quiereVideo ? 'video' : 'audio'}...`;
+      `👁️ Vistas: ${formatearVistas(video.views)}`;
 
     // La ficha se manda mientras ya se va preparando la descarga (antes se esperaba
     // a que la ficha terminara para empezar). El audio igual sale DESPUES de la ficha.

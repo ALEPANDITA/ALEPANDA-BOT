@@ -1,6 +1,6 @@
 const { resolverEntrada, obtenerDatosDescarga, descargarBuffer, limpiarTexto } = require('../../../lib/dvyerapi');
 const { obtenerBusqueda } = require('../../../lib/busquedas');
-const { cargando, advertencia, error: cajaError } = require('../../../lib/estilo');
+const { advertencia, error: cajaError } = require('../../../lib/estilo');
 const ytd = require('../../../lib/ytdirecto');
 const waCache = require('../../../lib/wa-media-cache');
 
@@ -8,7 +8,7 @@ module.exports = {
   name: 'ytmp3',
   aliases: ['yta', 'ytaudio'],
   category: 'download',
-  description: 'Descarga audio M4A de YouTube. Uso: .ytmp3 <link, nombre, o numero de .ytsearch>',
+  description: 'Descarga el audio de YouTube, como .play pero solo con un texto simple. Uso: .ytmp3 <nombre de la cancion, link o numero de .ytsearch>',
   execute: async (sock, jid, msg, { texto, prefix }) => {
     const input = limpiarTexto(texto.trim().split(/\s+/).slice(1).join(' '));
 
@@ -37,21 +37,25 @@ module.exports = {
         return sock.sendMessage(jid, { text: cajaError('No se pudo identificar un video.') });
       }
 
-      // Cancion ya enviada antes: se reenvia con el recibo de WhatsApp, al instante
-      // (sin aviso de "descargando", porque no hay nada que esperar).
-      const idVideo = ytd.idDeUrl(resuelto.url);
-      if (waCache.leer(idVideo) && await waCache.reenviar(sock, jid, idVideo)) return;
+      // Un texto simple con el nombre de la cancion. Sale al mismo tiempo que se prepara la descarga
+      // (no la frena) y el audio siempre llega despues de el. Sin imagenes, GIF ni cajas.
+      let avisoP = Promise.resolve();
+      const avisar = (titulo) => { avisoP = sock.sendMessage(jid, { text: `🎵 *${titulo}*` }).catch(() => {}); };
+      if (resuelto.title) avisar(resuelto.title);
 
-      const vieneDeBoton = !!msg.message?.templateButtonReplyMessage;
-      if (!vieneDeBoton) {
-        await sock.sendMessage(jid, {
-          text: cargando(`Descargando audio de: *${resuelto.title || input}*`, { titulo: 'YTMP3' })
-        });
+      // Cancion ya enviada antes: se reenvia con el recibo de WhatsApp, al instante
+      const idVideo = ytd.idDeUrl(resuelto.url);
+      if (waCache.leer(idVideo)) {
+        await avisoP;
+        if (await waCache.reenviar(sock, jid, idVideo)) return;
       }
 
+      // Si se pidio con un link no se sabe el nombre hasta bajarla: el texto sale justo antes del audio.
       const datos = await obtenerDatosDescarga('ytmp3', resuelto.url);
       const buffer = await descargarBuffer(datos.remoteUrl);
-      const titulo = datos.title || resuelto.title || 'YouTube M4A';
+      const titulo = datos.title || resuelto.title || 'YouTube MP3';
+      if (!resuelto.title) avisar(titulo);
+      await avisoP;
 
       const enviado = await sock.sendMessage(jid, {
         audio: buffer,
