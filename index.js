@@ -173,6 +173,7 @@ async function startBot() {
     auth: state,
     browser: metodo?.trim() === '2' ? Browsers.macOS('Safari') : Browsers.ubuntu('Chrome'),
     logger: pino({ level: 'error' }),
+    cachedGroupMetadata: async (jid) => require('./lib/metacache').paraEnvio(jid), // PARCHE-PING-GRUPOS: baileys ya no pide la ficha del grupo por red en cada envio
   });
 
   sock.ev.on('connection.update', (update) => {
@@ -206,6 +207,7 @@ async function startBot() {
     if (connection === 'open') {
       const { iniciarVigilanteConexion } = require('./lib/vigilanteConexion');
       iniciarVigilanteConexion(sock);
+      setTimeout(() => { require('./lib/metacache').precargar(sock).then((n) => console.log('[metacache] fichas de grupos precargadas:', n)).catch((e) => console.error('[metacache]', e.message)); }, 4000); // PARCHE-PING-GRUPOS
       try { require('./lib/moderacion').iniciar(sock); } catch (e) { console.error('[moderacion]', e.message); } // PARCHE-MODERACION
       console.log(chalk.green.bold('✅ Bot conectado correctamente (ETAPA 5 - COMPLETA)'));
 
@@ -266,6 +268,7 @@ async function startBot() {
   }
 
   sock.ev.on('creds.update', saveCreds);
+  require('./lib/metacache').enganchar(sock); // PARCHE-PING-GRUPOS
 
   sock.ev.on('groups.update', async (actualizaciones) => {
     for (const act of actualizaciones) {
@@ -500,12 +503,17 @@ async function startBot() {
     if (msg.pushName) {
       const idCrudo = msg.key.participantPn || msg.key.participant || jid;
       const idRemitente = `${idCrudo.split('@')[0]}@s.whatsapp.net`;
-      const dbNombre = leerDB();
-      const usuarioNombre = getUsuario(dbNombre, idRemitente);
-      if (usuarioNombre.nombre !== msg.pushName) {
-        usuarioNombre.nombre = msg.pushName;
-        const { guardarDB } = require('./lib/db');
-        guardarDB(dbNombre);
+      // PARCHE-OPTIMIZAR: si el nombre ya se comprobo en esta sesion no se relee toda la base en cada mensaje
+      global.__nombresVistos = global.__nombresVistos || new Map();
+      if (global.__nombresVistos.get(idRemitente) !== msg.pushName) {
+        const dbNombre = leerDB();
+        const usuarioNombre = getUsuario(dbNombre, idRemitente);
+        if (usuarioNombre.nombre !== msg.pushName) {
+          usuarioNombre.nombre = msg.pushName;
+          const { guardarDB } = require('./lib/db');
+          guardarDB(dbNombre);
+        }
+        global.__nombresVistos.set(idRemitente, msg.pushName);
       }
     }
 
@@ -730,7 +738,7 @@ async function startBot() {
 
       const tieneLink = /(https?:\/\/|www\.)\S+/i.test(texto);
       if (grupo.antilink && tieneLink) {
-        const metadata = await sock.groupMetadata(jid);
+        const metadata = await require('./lib/metacache').obtener(sock, jid);
         let esAdmin = metadata.participants.find(p => p.id === remitente || p.phoneNumber === remitente)?.admin;
         if (!esAdmin) { try { esAdmin = await require('./lib/permisos').esSuperOwnerBot(sock, msg); } catch (_) { /* sigue como no-admin */ } } // el super owner no se borra
         if (!esAdmin) {
@@ -826,12 +834,9 @@ async function startBot() {
       let esAdminCheck = false;
 
       if (grupoCheck.soloAdmins || (grupoCheck.permisosCategorias && Object.keys(grupoCheck.permisosCategorias).length)) {
-        metadataCheck = await sock.groupMetadata(jid);
+        metadataCheck = await require('./lib/metacache').obtener(sock, jid);
         let remitenteResuelto = remitenteCheck;
-        try {
-          const [info] = await sock.onWhatsApp(remitenteCheck);
-          if (info?.lid) remitenteResuelto = info.lid;
-        } catch (e) {}
+        try { remitenteResuelto = await require('./lib/permisos').resolverLid(sock, remitenteCheck); } catch (e) {}
         const remitenteNum = remitenteResuelto.split("@")[0];
         esAdminCheck = metadataCheck.participants.find(p => {
           const pId = (p.id || "").split("@")[0];

@@ -90,3 +90,9 @@ auth_info
 *session*/
 tmp
 database.respaldo.json
+
+# Respaldos y scripts sueltos del VPS (no se suben: pueden traer la base de datos o archivos enormes)
+.respaldo-duplicados/
+*.antes-*
+pk[0-9]*/
+parche-*.js
