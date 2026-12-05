@@ -99,3 +99,4 @@ parche-*.js
 .respaldo-duplicados/
 *.antes-*
 *.bak-*
+.env.web

@@ -208,6 +208,7 @@ async function startBot() {
       const { iniciarVigilanteConexion } = require('./lib/vigilanteConexion');
       iniciarVigilanteConexion(sock);
     try { require('./lib/antidelete').enganchar(sock); } catch (e) { console.error('[antidelete]', e.message); } // PARCHE-ANTIDELETE
+    try { require('./lib/webpanel').setSock(sock); } catch (e) {}
       setTimeout(() => { require('./lib/metacache').precargar(sock).then((n) => console.log('[metacache] fichas de grupos precargadas:', n)).catch((e) => console.error('[metacache]', e.message)); }, 4000); // PARCHE-PING-GRUPOS
       try { require('./lib/moderacion').iniciar(sock); } catch (e) { console.error('[moderacion]', e.message); } // PARCHE-MODERACION
       console.log(chalk.green.bold('✅ Bot conectado correctamente (ETAPA 5 - COMPLETA)'));
@@ -880,3 +881,4 @@ try { require('./lib/arcade-web').iniciarSiHaceFalta(); } catch (err) { console.
 startBot();
 
 // MISIONES-GANCHO
+try { require('./lib/webpanel').iniciar(comandos); } catch (e) { console.error('[web]', e.message); }
