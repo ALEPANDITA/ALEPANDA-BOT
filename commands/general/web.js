@@ -1,0 +1,20 @@
+// .web            -> manda el link de la pagina
+// .web CODIGO     -> inicia sesion en la pagina con tu cuenta de WhatsApp (el codigo lo da la pagina)
+const { resolverJidReal } = require('../../lib/identidad');
+module.exports = {
+  name: 'web',
+  aliases: ['pagina', 'página', 'panelweb'],
+  category: 'general',
+  description: 'Link de la página web del bot. Con código (.web CODIGO) inicia sesión en la página.',
+  execute: async (sock, jid, msg, { texto, prefix }) => {
+    const arg = String(texto || '').trim().split(/\s+/)[1];
+    const url = process.env.WEB_URL || 'https://alepandabot.duckdns.org';
+    if (!arg) return sock.sendMessage(jid, { text: `🌐 *Página de ALEPANDA BOT*\n${url}\n\nPara entrar con tu cuenta: abre la página, toca *Entrar con WhatsApp* y mándame aquí el código:\n${prefix}web TUCODIGO` }, { quoted: msg });
+    const crudo = msg.key.participant || msg.key.remoteJid; // el MISMO id que usan todos los comandos para tu dinero/perfil
+    let real = crudo;
+    try { real = (await resolverJidReal(sock, crudo, null)) || crudo; } catch (_) { /* se queda con el crudo */ }
+    const numero = String(real).split('@')[0].replace(/\D/g, '');
+    const ok = require('../../lib/webpanel').vincular(arg.toUpperCase(), crudo, numero);
+    return sock.sendMessage(jid, { text: ok ? '✅ Listo, ya puedes volver a la página: tu sesión quedó iniciada.' : '❌ Código inválido o vencido. Genera uno nuevo en la página.' }, { quoted: msg });
+  }
+};
