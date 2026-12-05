@@ -1,0 +1,34 @@
+PAGINA WEB DE ALEPANDA-BOT  (carpeta web/ + lib/webpanel.js + instalar-web.sh)
+
+A) SUBIR A GITHUB (desde donde tienes el bot, ej. Termux)
+   1. Copia estos archivos dentro del repo, respetando carpetas:
+        web/index.html  web/style.css  web/app.js
+        lib/webpanel.js
+        instalar-web.sh
+   2. git add . && git commit -m "web" && git push
+
+B) EN EL VPS
+   1. cd ~/ALEPANDA-BOT && git pull
+   2. bash instalar-web.sh        (te imprime tu contraseña de owner)
+   3. Prueba: curl http://127.0.0.1:3100   -> debe responder HTML
+
+C) QUE SE VEA EN GOOGLE / NAVEGADOR (dominio + HTTPS)
+   1. Compra un dominio (o usa uno gratis tipo DuckDNS) y en su DNS crea un
+      registro A -> la IP de tu VPS.
+   2. Instala Caddy en el VPS:  sudo apt install -y caddy
+   3. Edita /etc/caddy/Caddyfile y deja SOLO esto (cambia el dominio):
+        tudominio.com {
+            reverse_proxy 127.0.0.1:3100
+        }
+   4. sudo systemctl reload caddy
+   5. Abre https://tudominio.com  (el HTTPS se activa solo)
+   Abre los puertos 80 y 443 en el firewall:  sudo ufw allow 80,443/tcp
+
+D) PANEL OWNER: en la pagina, pestaña "🔐 Owner" -> tu contraseña de .env.web
+
+ACTUALIZACION (login por WhatsApp, arcades, NSFW, subbot)
+   - Despues de copiar los archivos nuevos y hacer git pull en el VPS, ejecuta OTRA VEZ:
+        bash instalar-web.sh
+     (agrega una linea mas en index.js para que la web pueda mandar el codigo por tu WhatsApp)
+   - Entrar: numero con codigo de pais -> te llega el codigo por WhatsApp -> entras con TU cuenta real del bot.
+   - Para los arcades, el modo de .arcade debe estar en "archivo" (el de por defecto), no en "link".
