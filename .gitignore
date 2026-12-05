@@ -96,3 +96,6 @@ database.respaldo.json
 *.antes-*
 pk[0-9]*/
 parche-*.js
+.respaldo-duplicados/
+*.antes-*
+*.bak-*

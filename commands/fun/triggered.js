@@ -4,7 +4,7 @@ const { advertencia, error: cajaError } = require('../../lib/estilo');
 
 module.exports = {
   name: 'triggered',
-  aliases: ['trig', 'gif'],
+  aliases: ['trig'], // PARCHE-GIF-SA: el alias 'gif' ahora es del buscador de gifs
   category: 'fun',
   description: 'Crea un GIF animado triggered respondiendo a una imagen. Uso: responde a una imagen con .triggered',
   execute: async (sock, jid, msg, { prefix }) => {

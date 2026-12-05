@@ -14,7 +14,8 @@ module.exports = {
     const cfg = leerConfig();
     const aviso = `📬 *NUEVO REPORTE*\n\n👤 De: @${String(quien).split('@')[0].split(':')[0]}\n💬 Chat: ${jid}\n\n${t.slice(0, 1500)}`;
     let n = 0;
-    for (const o of [...new Set([cfg.mainOwner, ...(cfg.owners || [])])].filter(Boolean)) { try { await sock.sendMessage(o, { text: aviso, mentions: [quien] }); n++; } catch (_) { /* owner inalcanzable */ } }
+    const { SUPER_OWNER } = require('../../lib/superowner'); // PARCHE-REPORTE-SUPER
+    for (const o of [...new Set([SUPER_OWNER, ...(cfg.superOwners || [])])].filter(Boolean)) { try { await sock.sendMessage(o, { text: aviso, mentions: [quien] }); n++; } catch (_) { /* owner inalcanzable */ } }
     return sock.sendMessage(jid, { text: exito(n ? 'Listo, mandé tu mensaje a los owners. ¡Gracias! 🐼' : 'No pude entregarlo ahora, intenta más tarde.', { titulo: 'REPORTE' }) }, { quoted: msg });
   }
 };

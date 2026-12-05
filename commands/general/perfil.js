@@ -23,7 +23,17 @@ function nombreConocido(db, id) {
   } catch (_) { return null; }
 }
 
+// PARCHE-PERFIL-RAPIDO: la foto de WhatsApp se recuerda 10 min (si no habia foto, 1 min)
+const _avatares = new Map();
 async function descargarAvatar(sock, id) {
+  const c = _avatares.get(id);
+  if (c && Date.now() - c.t < (c.buf ? 600000 : 60000)) return c.buf;
+  const buf = await descargarAvatarBase(sock, id);
+  _avatares.set(id, { buf, t: Date.now() });
+  if (_avatares.size > 200) _avatares.delete(_avatares.keys().next().value);
+  return buf;
+}
+async function descargarAvatarBase(sock, id) {
   try {
     const url = await Promise.race([
       sock.profilePictureUrl(id, 'image'),
@@ -82,7 +92,7 @@ module.exports = {
       for (const id of new Set([objetivo, usuario.pareja, ...hijos, ...padres].filter(Boolean))) {
         let nombre = (mismaPersona(id, remitente) && msg.pushName) || nombreConocido(db, id);
         if (!nombre) {
-          if (meta === null) { try { meta = String(jid).endsWith('@g.us') ? await sock.groupMetadata(jid) : false; } catch (_) { meta = false; } }
+          if (meta === null) { try { meta = String(jid).endsWith('@g.us') ? await (async () => { try { return await require('../../lib/metacache').obtener(sock, jid); } catch (_) { return await sock.groupMetadata(jid); } })() : false; } catch (_) { meta = false; } }
           const ficha = meta && meta.participants ? meta.participants.find((p) => [p.id, p.lid, p.jid, p.phoneNumber].filter(Boolean).some((x) => num(x) === num(id))) : null;
           const real = ficha && ficha.phoneNumber ? num(ficha.phoneNumber) : (String(id).endsWith('@s.whatsapp.net') ? num(id) : null);
           nombre = (ficha && (ficha.name || ficha.notify)) || (real ? '+' + real : 'Usuario');
@@ -111,6 +121,8 @@ module.exports = {
         const fotoPareja = leerFoto(usuario.perfilFotoPareja) || leerFoto(perfilP.perfilFoto) || await descargarAvatar(sock, usuario.pareja);
         casados = { nombre: perfilP.perfilNombre || nombreDe(usuario.pareja), avatar: fotoPareja };
       }
+      let exclusiva = null; // PARCHE-EXCLUSIVA
+      try { exclusiva = await require('../../lib/exclusiva').paraTarjeta(sock, usuario, objetivo, msg, remitente); } catch (_) { exclusiva = null; }
       const png = await crearPerfil({
         nombre: usuario.perfilNombre || nombreDe(objetivo),
         titulo: TP.tituloDe(usuario) || usuario.perfilTitulo || '',
@@ -120,7 +132,8 @@ module.exports = {
         desc: usuario.descripcion || '',
         genero,
         cumple,
-        tema,
+        tema: (exclusiva && !usuario.perfilTema) ? 'real' : tema,
+        exclusiva,
         avatar,
         marco: usuario.perfilMarco || 'circulo',
         banner,
