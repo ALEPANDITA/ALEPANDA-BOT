@@ -118,3 +118,14 @@ table{width:100%;border-collapse:collapse;font-size:14px}th{color:var(--m);text-
 .visor{position:fixed;inset:0;background:#000d;z-index:100;display:grid;place-items:center;padding:14px;cursor:zoom-out}.visor img{max-width:100%;max-height:100%;border-radius:12px}
 
 @media(max-width:560px){.grid{grid-template-columns:repeat(2,1fr);gap:10px}.tile{padding:13px}.tile .e{font-size:22px}.tile .m{font-size:12px}.hero h1{font-size:32px}}
+
+/* ===== PULIDO (v3) ===== */
+::selection{background:#8b6cff55}
+*{scrollbar-width:thin;scrollbar-color:var(--bd) transparent}
+button,a,.card,.tile{transition:transform .15s,box-shadow .2s,border-color .2s,background .2s}
+button:active{transform:scale(.97)}
+input:focus,textarea:focus{outline:0;border-color:var(--a)!important;box-shadow:0 0 0 3px #8b6cff33}
+.top,.bottom{backdrop-filter:blur(16px) saturate(1.4);-webkit-backdrop-filter:blur(16px) saturate(1.4)}
+audio{width:100%;border-radius:12px;margin-top:6px}
+img,video{max-width:100%;border-radius:14px}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
