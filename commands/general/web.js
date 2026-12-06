@@ -8,10 +8,10 @@ module.exports = {
   description: 'Link de la página web del bot. Con código (.web CODIGO) inicia sesión en la página.',
   execute: async (sock, jid, msg, { texto, prefix }) => {
     { const w = String(texto || '').trim().split(/\s+/).slice(1); const sub = String(w[0] || '').toLowerCase(); // PARCHE-WEBLOGIN
-      if (!w.length || ['link', 'reiniciar', 'entrar', 'owner', 'quitarowner', 'usuarios'].includes(sub)) return require('../../lib/webauth').comando(sock, jid, msg, { texto, prefix, args: w }); }
+      if (['link', 'reiniciar', 'entrar', 'owner', 'quitarowner', 'usuarios'].includes(sub)) return require('../../lib/webauth').comando(sock, jid, msg, { texto, prefix, args: w }); }
     const arg = String(texto || '').trim().split(/\s+/)[1];
     const url = process.env.WEB_URL || 'https://alepandabot.duckdns.org';
-    if (!arg) return sock.sendMessage(jid, { text: `🌐 *Página de ALEPANDA BOT*\n${url}\n\nPara entrar con tu cuenta: abre la página, toca *Entrar con WhatsApp* y mándame aquí el código:\n${prefix}web TUCODIGO` }, { quoted: msg });
+    if (!arg) return sock.sendMessage(jid, { text: `🌐 *Página de ALEPANDA BOT*\n${url}\n\nMúsica, juegos, tu cuenta, tu dinero y tu subbot.\n\n*Para entrar a tu cuenta:*\n• En la página toca *Entrar con WhatsApp* y mándame el código: ${prefix}web CODIGO\n• O escribe *${prefix}web link* y te mando tu link personal por privado.` }, { quoted: msg });
     const crudo = msg.key.participant || msg.key.remoteJid; // el MISMO id que usan todos los comandos para tu dinero/perfil
     let real = crudo;
     try { real = (await resolverJidReal(sock, crudo, null)) || crudo; } catch (_) { /* se queda con el crudo */ }
