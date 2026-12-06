@@ -70,7 +70,8 @@ function loginHTML() {
   return `<div class="card vidrio login" id="login"><h2>Entrar con WhatsApp</h2>
   <p class="m">Escribe tu numero con codigo de pais. El bot te manda un codigo por WhatsApp. Despues de entrar, este dispositivo te recuerda: la proxima vez abre tu cuenta directo.</p>
   <div id="paso"><input id="num" type="tel" inputmode="numeric" placeholder="Ej: 5217712345678" autocomplete="tel" value="${esc(ultimo)}">
-  <div style="height:10px"></div><button class="btn p g" id="enviar" style="width:100%">Mandarme el codigo</button></div><div id="err" class="m" style="margin-top:10px;color:var(--no)"></div></div>`;
+  <div style="height:10px"></div><button class="btn p g" id="enviar" style="width:100%">Mandarme el codigo</button>
+  <button class="btn" id="enlace" style="width:100%;margin-top:10px">🔗 Prefiero un link (un toque)</button></div><div id="err" class="m" style="margin-top:10px;color:var(--no)"></div></div>`;
 }
 function loginInit() {
   const paso = $('#paso'); if (!paso) return; let ticket = null; let cuenta = 0;
@@ -99,6 +100,15 @@ function loginInit() {
     $('#otro').onclick = () => { paso.innerHTML = ''; pintar(); };
     cuenta = 60; const rb = $('#reen'); const t = setInterval(() => { if (!rb.isConnected) return clearInterval(t); cuenta--; if (cuenta > 0) rb.textContent = 'Reenviar en ' + cuenta + 's'; else { rb.disabled = false; rb.textContent = 'Reenviar codigo'; clearInterval(t); } }, 1000); rb.textContent = 'Reenviar en 60s';
     rb.onclick = async () => { rb.disabled = true; const r = await api('/api/web/codigo', { numero: leer('ultimoNumero', '') }); if (r.ok) { ticket = r.ticket; aviso('Codigo nuevo enviado', 'ok'); } else aviso(r.error || 'No se pudo reenviar', 'err'); };
+  };
+  $('#enlace').onclick = async () => {
+    const n = $('#num').value.trim(); if (n.replace(/\D/g, '').length < 8) return err('Escribe tu numero completo con codigo de pais.');
+    err(''); $('#enlace').disabled = true; $('#enlace').textContent = 'Enviando…';
+    const r = await api('/api/web/link', { numero: n });
+    if (!r.ok) { $('#enlace').disabled = false; $('#enlace').textContent = '🔗 Prefiero un link (un toque)'; return err(r.error || 'No se pudo mandar el link.'); }
+    guardar('ultimoNumero', n);
+    paso.innerHTML = `<p>📲 Te mande un link por WhatsApp al <b>${esc(r.enviadoA)}</b>.</p><p class="m">Abre WhatsApp, toca el link y entras directo a tu cuenta, sin codigo. Despues de entrar, ese dispositivo te recuerda.</p><button class="btn s" id="otro">Cambiar numero</button>`;
+    $('#otro').onclick = () => pintar();
   };
   $('#enviar').onclick = pedir; $('#num').onkeydown = (e) => { if (e.key === 'Enter') pedir(); };
 }
