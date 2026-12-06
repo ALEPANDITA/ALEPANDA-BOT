@@ -7,6 +7,8 @@ module.exports = {
   category: 'general',
   description: 'Link de la página web del bot. Con código (.web CODIGO) inicia sesión en la página.',
   execute: async (sock, jid, msg, { texto, prefix }) => {
+    { const w = String(texto || '').trim().split(/\s+/).slice(1); const sub = String(w[0] || '').toLowerCase(); // PARCHE-WEBLOGIN
+      if (!w.length || ['link', 'reiniciar', 'entrar', 'owner', 'quitarowner', 'usuarios'].includes(sub)) return require('../../lib/webauth').comando(sock, jid, msg, { texto, prefix, args: w }); }
     const arg = String(texto || '').trim().split(/\s+/)[1];
     const url = process.env.WEB_URL || 'https://alepandabot.duckdns.org';
     if (!arg) return sock.sendMessage(jid, { text: `🌐 *Página de ALEPANDA BOT*\n${url}\n\nPara entrar con tu cuenta: abre la página, toca *Entrar con WhatsApp* y mándame aquí el código:\n${prefix}web TUCODIGO` }, { quoted: msg });
