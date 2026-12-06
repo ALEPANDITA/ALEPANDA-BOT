@@ -100,3 +100,4 @@ parche-*.js
 *.antes-*
 *.bak-*
 .env.web
+database/web-*
