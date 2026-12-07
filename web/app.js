@@ -27,7 +27,7 @@ const hace = (t) => {
 
 const TABS = [
   ['inicio', '🏠', 'Inicio'], ['chat', '💬', 'Chat'], ['comandos', '📚', 'Comandos'], ['musica', '🎵', 'Musica'],
-  ['juegos', '🎮', 'Juegos'], ['subbot', '🤖', 'Mi subbot'], ['cuenta', '👤', 'Cuenta'], ['owner', '👑', 'Owner']
+  ['juegos', '🎮', 'Juegos'], ['subbot', '🤖', 'Subbots'], ['cuenta', '👤', 'Cuenta'], ['owner', '👑', 'Owner']
 ];
 const ABAJO = ['inicio', 'chat', 'comandos', 'juegos', 'cuenta'];
 let yo = { numero: null };
@@ -224,23 +224,52 @@ async function vJuegos() {
   $('#rc').onclick = () => { const c = $('#c').value.trim(); if (c) { pendiente = 'reclamar ' + c; ir('chat'); } };
 }
 
-// ---------- subbot ----------
+// ---------- subbot ---------- (PARCHE-SUBBOTS)
+const SB_ICO = { conectado: '🟢', esperando: '🟡', iniciando: '🟠', caido: '🔴', error: '🔴', desconectado: '⚪', libre: '' };
+const SB_TXT = { conectado: 'Conectado', esperando: 'Esperando código', iniciando: 'Iniciando', caido: 'Caído', error: 'Con error', desconectado: 'Desconectado', libre: 'Libre' };
+function sbSlots(d) {
+  const pct = d.total ? Math.round((d.ocupados / d.total) * 100) : 0;
+  const nivel = pct >= 90 ? 'lleno' : pct >= 65 ? 'medio' : '';
+  $('#sbslots').innerHTML = '<div class="card sbhead"><div class="sbtop"><div><div class="sbbig">' + d.ocupados + '<small> / ' + d.total + '</small></div><div class="m">slots ocupados en total</div></div>' +
+    '<div class="sbchips"><span class="etq ok">🟢 ' + d.conectados + ' conectados</span><span class="etq">🟡 ' + d.enProceso + ' en proceso</span>' + (d.caidos ? '<span class="etq no">🔴 ' + d.caidos + ' caídos</span>' : '') + '<span class="etq">⬜ ' + d.libres + ' libres</span></div></div>' +
+    '<div class="sbbar ' + nivel + '"><i style="width:' + pct + '%"></i></div>' +
+    '<div class="sbgrid">' + d.slots.map((s) => '<div class="sbc ' + s.estado + (s.mio ? ' mio' : '') + '" title="Slot ' + s.n + ' · ' + SB_TXT[s.estado] + (s.mio ? ' · es tuyo' : '') + '"><span class="sbn">' + s.n + '</span><span class="sbi">' + (SB_ICO[s.estado] || '＋') + '</span>' + (s.mio ? '<em>TÚ</em>' : '') + '</div>').join('') + '</div>' +
+    '<div class="sbleg m"><span>🟢 conectado</span><span>🟡 vinculando</span><span>🔴 caído</span><span>＋ libre</span><span>✨ el tuyo</span></div></div>';
+}
 async function vSubbot() {
-  marco(`<h1>Mi subbot</h1><p class="m">Conecta tu numero <b>+${esc(yo.numero)}</b> como bot propio. Te damos un codigo para: WhatsApp → Dispositivos vinculados → Vincular con numero de telefono.</p>
-  <div class="card" id="sb"><button class="btn p g" id="crear">Crear / ver mi subbot</button></div>`);
-  $('#crear').onclick = async () => {
-    const caja = $('#sb'); caja.innerHTML = '<p class="m">⏳ Un momento…</p>';
-    const r = await api('/api/subbot', {});
-    if (r.error) { caja.innerHTML = `<p style="color:var(--no)">${esc(r.error)}</p><button class="btn" data-v="subbot">Reintentar</button>`; return; }
-    for (let i = 0; i < 40; i++) {
-      const e = await api('/api/subbot/estado?id=' + encodeURIComponent(r.id));
-      if (e.estado === 'conectado') { caja.innerHTML = '<h2>🟢 Tu subbot esta conectado</h2><p class="m">Escribe .menu en el chat de tu subbot para empezar.</p>'; return; }
-      if (e.codigo) { caja.innerHTML = `<h3>Tu codigo de vinculacion</h3><div class="codeb">${esc(e.codigo)}</div><div class="fila"><button class="btn s" id="cp">Copiar</button><span class="etq">Estado: ${esc(e.estado || '')}</span></div><p class="m">Escribelo en WhatsApp. Esta pantalla se actualiza sola cuando se conecte.</p>`; $('#cp').onclick = () => { try { navigator.clipboard.writeText(e.codigo); aviso('Codigo copiado', 'ok'); } catch (_) { aviso('Copialo a mano', 'err'); } }; }
-      if (e.estado === 'error') { caja.innerHTML = '<p style="color:var(--no)">Hubo un error al crear el subbot. Intenta de nuevo.</p>'; return; }
-      await esperar(3000); if (vista !== 'subbot') return;
-    }
-    caja.innerHTML = '<p class="m">Tardo demasiado, intenta de nuevo.</p><button class="btn" data-v="subbot">Reintentar</button>';
+  const tok = (window._sbTok = {}); let activo = false, ultimo = null;
+  marco('<h1>Subbots</h1><p class="m">Un subbot es un bot propio conectado a tu WhatsApp. Los cupos son de todos: aquí ves cuántos hay ocupados en total.</p><p class="m">🔎 Para evitar abusos, el bot registra los comandos que se usan en los subbots y lo que responde; un owner puede revisarlo. Las imágenes que le das a un comando o que el bot manda se guardan unos días. No se leen tus chats personales.</p><div id="sbslots"><div class="card"><p class="m">⏳ Cargando slots…</p></div></div><div class="card sbmi" id="sb"></div>');
+  const vivo = () => vista === 'subbot' && window._sbTok === tok && $('#sb');
+  const cargar = async () => { const d = await api('/api/subbot/slots'); if (!vivo()) return null; if (d.error) { $('#sbslots').innerHTML = '<div class="card"><p class="m">' + esc(d.error) + '</p></div>'; return null; } ultimo = d; sbSlots(d); return d; };
+  const mia = (d) => {
+    const caja = $('#sb'); if (!caja) return;
+    if (!d.mio && d.libres <= 0) { caja.innerHTML = '<div class="sbvacio"><div class="e">😕</div><h2>No hay cupos libres</h2><p class="m">Los ' + d.total + ' slots están ocupados. Vuelve más tarde: cuando alguien libere uno, aquí aparece.</p></div>'; return; }
+    if (!d.mio) { caja.innerHTML = '<h2>🤖 Crea tu subbot</h2><p class="m">Se conecta a tu número <b>+' + esc(yo.numero) + '</b>. Te damos un código y lo escribes en WhatsApp: tarda menos de un minuto. Hay <b>' + d.libres + '</b> cupo' + (d.libres === 1 ? '' : 's') + ' libre' + (d.libres === 1 ? '' : 's') + '.</p><button class="btn p g" id="crear">Crear mi subbot</button>'; $('#crear').onclick = seguir; return; }
+    const e = d.mio.estado;
+    caja.innerHTML = '<div class="sbyo"><span class="sbicon">' + (SB_ICO[e] || '🤖') + '</span><div><h2>Tu subbot · slot ' + d.mio.n + '</h2><span class="etq ' + (e === 'conectado' ? 'ok' : (e === 'caido' || e === 'error') ? 'no' : '') + '">' + SB_TXT[e] + '</span></div></div>' +
+      (e === 'conectado' ? '<p class="m">Está funcionando. Escribe <b>.menu</b> en el chat de tu subbot para empezar.</p>' : '<p class="m">Tu subbot no está conectado. Pulsa el botón para ver el código de vinculación o reconectarlo.</p><button class="btn p" id="crear">Ver código / reconectar</button>');
+    if ($('#crear')) $('#crear').onclick = seguir;
   };
+  const seguir = async () => {
+    activo = true; const caja = $('#sb'); caja.innerHTML = '<p class="m">⏳ Un momento…</p>';
+    const r = await api('/api/subbot', {});
+    if (r.error) { activo = false; caja.innerHTML = '<p class="sberr">' + esc(r.error) + '</p><button class="btn" id="otra">Volver</button>'; $('#otra').onclick = () => ultimo && mia(ultimo); return; }
+    for (let i = 0; i < 40; i++) {
+      const e = await api('/api/subbot/estado?id=' + encodeURIComponent(r.id)); if (!vivo()) return;
+      if (e.estado === 'conectado') { activo = false; await cargar(); caja.innerHTML = '<div class="sbyo"><span class="sbicon">🟢</span><div><h2>¡Tu subbot está conectado!</h2></div></div><p class="m">Escribe <b>.menu</b> en el chat de tu subbot para empezar.</p>'; return; }
+      if (e.codigo) {
+        const c = /^[A-Z0-9]{8}$/i.test(e.codigo) ? e.codigo.slice(0, 4) + '-' + e.codigo.slice(4) : e.codigo;
+        caja.innerHTML = '<h3>Tu código de vinculación</h3><div class="codeb">' + esc(c) + '</div><div class="fila"><button class="btn s" id="cp">📋 Copiar</button><span class="etq">' + esc(e.estado || '') + '</span></div>' +
+          '<ol class="sbpasos m"><li>Abre <b>WhatsApp</b> en tu teléfono</li><li>Ve a <b>Dispositivos vinculados</b></li><li>Toca <b>Vincular con número de teléfono</b></li><li>Escribe el código de arriba</li></ol><p class="m">Esta pantalla se actualiza sola cuando se conecte.</p>';
+        $('#cp').onclick = () => { try { navigator.clipboard.writeText(e.codigo); aviso('Código copiado', 'ok'); } catch (_) { aviso('Cópialo a mano', 'err'); } };
+      }
+      if (e.estado === 'error') { activo = false; caja.innerHTML = '<p class="sberr">Hubo un error al crear el subbot. Intenta de nuevo.</p><button class="btn" id="otra">Reintentar</button>'; $('#otra').onclick = seguir; return; }
+      await esperar(3000); if (!vivo()) return;
+    }
+    activo = false; caja.innerHTML = '<p class="m">Tardó demasiado.</p><button class="btn" id="otra">Reintentar</button>'; $('#otra').onclick = seguir;
+  };
+  const d = await cargar(); if (d) mia(d);
+  (async function bucle() { await esperar(15000); if (!vivo()) return; const n = await cargar(); if (n && !activo) mia(n); bucle(); })();
 }
 
 // ---------- cuenta ----------
@@ -275,8 +304,45 @@ async function vOwner() {
   const act = { conectado: 'ok', error: 'no' };
   marco(`<h1>Panel owner 👑</h1><div class="kpis"><div class="kpi"><div class="m">RAM</div><div class="num">${d.ram}<small> MB</small></div></div><div class="kpi"><div class="m">Carga</div><div class="num">${esc(d.carga)}</div></div><div class="kpi"><div class="m">Activo</div><div class="num">${d.uptime}<small> min</small></div></div><div class="kpi"><div class="m">Comandos web</div><div class="num">${d.stats.comandos}</div></div><div class="kpi"><div class="m">Errores</div><div class="num">${d.stats.errores}</div></div></div>
   <div class="card"><h2>Subbots (${d.subbots.length}/${d.slots})</h2><div style="overflow-x:auto"><table><tr><th>ID</th><th>Numero</th><th>Estado</th><th></th></tr>${d.subbots.map((s) => `<tr><td>${esc(s.id)}</td><td>+${esc(s.numero)}<div class="m">${esc(s.origen || '')}</div></td><td><span class="etq ${act[s.estado] || ''}">${s.proceso === 'online' ? '🟢' : '🔴'} ${esc(s.estado)}</span></td><td style="white-space:nowrap"><button class="btn s" data-acc="reiniciar" data-id="${esc(s.id)}">↻</button> <button class="btn s r" data-acc="eliminar" data-id="${esc(s.id)}">🗑</button></td></tr>`).join('') || '<tr><td colspan="4" class="m">Sin subbots.</td></tr>'}</table></div></div>
-  <div class="card"><h2>Mas</h2><div class="fila"><a class="btn" href="/owners">👥 Owners de la pagina</a><button class="btn" data-cmd="web usuarios">Usuarios de la pagina</button></div></div>`);
+  <div class="card"><h2>Mas</h2><div class="fila"><button class="btn p" id="revsub">🕵️ Revisar subbots</button><a class="btn" href="/owners">👥 Owners de la pagina</a><button class="btn" data-cmd="web usuarios">Usuarios de la pagina</button></div></div>`);
   document.querySelectorAll('[data-acc]').forEach((b) => { b.onclick = async () => { if (b.dataset.acc === 'eliminar' && !confirm('Eliminar subbot ' + b.dataset.id + '?')) return; await api('/api/admin/' + b.dataset.acc, { id: b.dataset.id }); aviso('Hecho', 'ok'); pintar(); }; });
+}
+
+// ---------- revisar subbots (solo owner) ---------- (PARCHE-ACTIVIDAD)
+document.addEventListener('click', (e) => { if (e.target.closest('#revsub')) revLista(); });
+const revHora = (t) => new Date(t).toLocaleString('es-MX', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+async function revLista() {
+  const d = await api('/api/admin/subbot/lista');
+  if (d.error) { aviso(d.error, 'err'); return; }
+  marco('<h1>Revisar subbots 🕵️</h1><p class="m">Aquí ves solo lo que pasa <b>a través del bot</b>: los comandos que le escriben y lo que responde (texto e imágenes; de videos y audios solo el tipo). Las imágenes son miniaturas de las que pasan por el bot y se borran a los 7 días. No se ven los chats personales de nadie. Elige un subbot.</p>' +
+    '<div class="revl">' + (d.subbots.map((s) => '<button class="rsb" data-rid="' + esc(s.id) + '"><b>Slot ' + s.n + ' · +' + esc(s.numero) + '</b><span class="m">' + esc(s.estado) + (s.proceso !== 'online' ? ' · proceso caído' : '') + ' · ' + (s.ultima ? 'actividad ' + hace(s.ultima) : 'sin actividad') + (s.marcas ? ' · 🚩 ' + s.marcas : '') + '</span></button>').join('') || '<p class="m">No hay subbots.</p>') + '</div><button class="btn" id="rvol">← Volver al panel</button>');
+  document.querySelectorAll('[data-rid]').forEach((b) => { b.onclick = () => revChat(b.dataset.rid, {}); });
+  $('#rvol').onclick = () => pintar();
+}
+// PARCHE-IMAGENES
+const revImg = (id, o) => o.img ? '<img class="rvimg' + (o.imgt === 'sticker' ? ' st' : '') + '" loading="lazy" alt="imagen" src="/api/admin/subbot/media?id=' + encodeURIComponent(id) + '&f=' + encodeURIComponent(o.img) + '">' : '';
+document.addEventListener('click', (e) => { const i = e.target.closest('.rvimg'); if (!i) return; const v = document.createElement('div'); v.className = 'visor'; v.innerHTML = '<img alt="" src="' + i.getAttribute('src') + '">'; v.onclick = () => v.remove(); document.body.appendChild(v); });
+async function revChat(id, f) {
+  f = f || {};
+  const url = '/api/admin/subbot/actividad?id=' + encodeURIComponent(id) + '&q=' + encodeURIComponent(f.q || '') + '&chat=' + encodeURIComponent(f.chat || '') + (f.marcados ? '&marcados=1' : '');
+  const d = await api(url);
+  if (d.error) { aviso(d.error, 'err'); return; }
+  const chips = '<button class="sug-b' + (!f.chat ? ' on' : '') + '" data-rc="">Todos</button>' + d.chats.map((c) => '<button class="sug-b' + (f.chat === c.chat ? ' on' : '') + '" data-rc="' + esc(c.chat) + '">' + (c.g ? '👥 Grupo' : '👤 Privado') + (c.quien ? ' · ' + esc(c.quien) : '') + ' <span class="m">(' + c.n + ')</span></button>').join('');
+  const msgs = d.mensajes.map((o) => {
+    if (o.d === 'in') return '<div class="rv in' + (o.marca ? ' mk' : '') + '"><div class="rvh"><b>' + (o.de === 'dueno' ? 'Dueño del subbot' : esc(o.nombre || '') + ' +' + esc(o.de)) + '</b><span class="m">' + (o.g ? '👥 ' : '') + revHora(o.t) + '</span></div>' + revImg(id, o) + '<div class="rvx">' + esc(o.x) + '</div><div class="rva"><button class="btn s" data-mk="' + o.t + '" data-on="' + (o.marca ? 0 : 1) + '">' + (o.marca ? '🚩 Quitar marca' : '🚩 Marcar') + '</button>' + (o.de !== 'dueno' ? '<button class="btn s r" data-bl="' + esc(o.de) + '" data-nm="' + esc(o.nombre || '') + '">🚫 Bloquear usuario</button>' : '') + '</div></div>';
+    return '<div class="rv out' + (o.marca ? ' mk' : '') + '"><div class="rvh"><b>🐼 Bot · ' + esc(o.tipo) + '</b><span class="m">' + revHora(o.t) + '</span></div>' + revImg(id, o) + '<div class="rvx">' + esc(o.x || (o.img ? '' : '(sin texto)')) + '</div><div class="rva"><button class="btn s" data-mk="' + o.t + '" data-on="' + (o.marca ? 0 : 1) + '">' + (o.marca ? '🚩 Quitar marca' : '🚩 Marcar') + '</button></div></div>';
+  }).join('') || '<p class="m">No hay mensajes con ese filtro.</p>';
+  marco('<h1>Subbot · actividad</h1><div class="fila"><button class="btn" id="rv0">← Subbots</button><button class="btn" id="rvr">↻ Actualizar</button><button class="btn r" id="rve">🗑️ Eliminar este subbot</button></div>' +
+    '<div class="fila" style="margin-top:10px"><input id="rq" placeholder="Buscar texto o número…" value="' + esc(f.q || '') + '"><label class="m"><input type="checkbox" id="rm"' + (f.marcados ? ' checked' : '') + ' style="width:auto"> solo 🚩</label></div>' +
+    '<div class="sug">' + chips + '</div><p class="m">' + d.total + ' mensaje' + (d.total === 1 ? '' : 's') + ' · mostrando los más recientes</p><div class="revm" id="revm">' + msgs + '</div>');
+  const otra = (g) => revChat(id, Object.assign({}, { q: $('#rq').value.trim(), chat: f.chat, marcados: $('#rm').checked }, g || {}));
+  $('#rv0').onclick = revLista; $('#rvr').onclick = () => otra();
+  $('#rq').onkeydown = (e) => { if (e.key === 'Enter') otra(); }; $('#rm').onchange = () => otra();
+  document.querySelectorAll('[data-rc]').forEach((b) => { b.onclick = () => otra({ chat: b.dataset.rc }); });
+  document.querySelectorAll('[data-mk]').forEach((b) => { b.onclick = async () => { await api('/api/admin/subbot/marcar', { id, t: +b.dataset.mk, marca: b.dataset.on === '1' }); otra(); }; });
+  document.querySelectorAll('[data-bl]').forEach((b) => { b.onclick = async () => { if (!confirm('¿Bloquear a +' + b.dataset.bl + ' en el bot y todos los subbots?')) return; const r = await api('/api/admin/subbot/bloquear', { id, numero: b.dataset.bl, nombre: b.dataset.nm }); aviso(r.ok ? 'Usuario bloqueado' : (r.error || 'No se pudo'), r.ok ? 'ok' : 'err'); }; });
+  $('#rve').onclick = async () => { if (!confirm('¿Eliminar este subbot por completo?')) return; await api('/api/admin/eliminar', { id }); aviso('Subbot eliminado', 'ok'); revLista(); };
+  const cj = $('#revm'); if (cj) cj.scrollTop = cj.scrollHeight;
 }
 
 async function iniciar() {

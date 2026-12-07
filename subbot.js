@@ -116,6 +116,7 @@ const registroInicial = leerRegistro();
 const origenSubbot = registroInicial.subbots[SUBBOT_ID]?.origen || 'addsubbot';
 
 const comandos = cargarComandos();
+try { require('./lib/subbot-panel').arrancar({ id: SUBBOT_ID, comandos, getSock: () => sockActual, getConfig: leerConfigSubbot }); } catch (e) { console.error('[panel]', e.message); } // PARCHE-PANEL-PRO
 
 let autoEliminado = false;
 
@@ -189,6 +190,7 @@ async function iniciarSubbot() {
     keepAliveIntervalMs: 10000
   });
   sockActual = sock;
+  try { require('./lib/subbot-actividad').envolver(sock, SUBBOT_ID); } catch (e) { console.error('[actividad]', e.message); } // PARCHE-ACTIVIDAD
 
   let pidiendoCodigo = false;
   let codigoPedido = false;
@@ -321,6 +323,7 @@ async function manejarMensaje(sock, msg) {
     const nombreComando = (args[0] || '').toLowerCase();
     const comando = comandos.get(nombreComando);
     if (!comando) return;
+    try { require('./lib/subbot-actividad').entrada(SUBBOT_ID, msg, jid, texto, { sock }); } catch (_) { /* sin registro */ } // PARCHE-ACTIVIDAD
 
     // Si 3 o mas subbots propios estan activos en este mismo grupo, solo uno
     // (elegido de forma consistente entre todos los procesos) responde --
