@@ -1,7 +1,7 @@
 // PARCHE-PANEL-PRO: panel de owner profesional (Resumen, Subbots, Consola por subbot, Revision, Mas). Reemplaza a vOwner de app.js.
 (function () {
   'use strict';
-  var TABS = [['resumen', '📊', 'Resumen'], ['subbots', '🤖', 'Subbots'], ['consola', '⌨️', 'Consola'], ['revision', '🕵️', 'Revisión'], ['mas', '⚙️', 'Más']];
+  var TABS = [['resumen', '📊', 'Resumen'], ['subbots', '🤖', 'Subbots'], ['consola', '⌨️', 'Consola'], ['revision', '🕵️', 'Revisión'], ['cuentas', '📱', 'Mis cuentas'], ['mas', '⚙️', 'Más']];
   var tab = 'resumen';
   var cons = { id: '', hist: [] };
   var datos = { d: null, s: {} };
@@ -119,7 +119,7 @@
   function dibujar() {
     var sec = tab === 'resumen' ? secResumen() : tab === 'subbots' ? secSubbots() : tab === 'consola' ? secConsola() : secMas();
     marco(cabecera() + '<div class="op-sec">' + sec + '</div>');
-    document.querySelectorAll('[data-ot]').forEach(function (b) { b.onclick = function () { if (b.dataset.ot === 'revision') { revLista(); return; } tab = b.dataset.ot; vOwner2(); }; });
+    document.querySelectorAll('[data-ot]').forEach(function (b) { b.onclick = function () { if (b.dataset.ot === 'revision') { revLista(); return; } if (b.dataset.ot === 'cuentas') { cuentasUI(); return; } tab = b.dataset.ot; vOwner2(); }; });
     document.querySelectorAll('[data-acc]').forEach(function (b) { b.onclick = async function () { if (b.dataset.acc === 'eliminar' && !confirm('¿Eliminar este subbot por completo?')) return; await api('/api/admin/' + b.dataset.acc, { id: b.dataset.id }); aviso('Hecho', 'ok'); vOwner2(); }; });
     document.querySelectorAll('[data-cons]').forEach(function (b) { b.onclick = function () { cons.id = b.dataset.cons; tab = 'consola'; dibujar(); }; });
     document.querySelectorAll('[data-rev]').forEach(function (b) { b.onclick = function () { revChat(b.dataset.rev, {}); }; });

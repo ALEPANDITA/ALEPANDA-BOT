@@ -101,3 +101,4 @@ parche-*.js
 *.bak-*
 .env.web
 database/web-*
+cuentas/
