@@ -14,27 +14,73 @@ async function limpiarWebp(buffer) {
   return await img.save(null);
 }
 
+// PARCHE-SINMETA-DIAG: imprime en consola la forma real del sticker citado (sin el contenido, solo
+// las banderas y tamaños) para poder ver por que un tipo de sticker en particular no se procesa bien.
+function diagnostico(citado, st) {
+  try {
+    const campos = {};
+    for (const k of Object.keys(st || {})) {
+      const v = st[k];
+      campos[k] = Buffer.isBuffer(v) ? `<buffer ${v.length}b>` : (v && typeof v === 'object' && !Array.isArray(v) ? '<objeto>' : v);
+    }
+    console.log('[sinmeta][diagnostico] tipo del mensaje citado:', Object.keys(citado || {}).join(', '));
+    console.log('[sinmeta][diagnostico] campos de stickerMessage:', JSON.stringify(campos));
+  } catch (e) { console.error('[sinmeta][diagnostico] fallo al inspeccionar:', e.message); }
+}
+
+// Antes solo se detectaba un sticker citado cuando se respondia con TEXTO o con una FOTO (".sinmeta" como
+// texto, o una foto con ".sinmeta" de pie de foto). Si en vez de texto respondes al sticker con OTRO
+// sticker (por ejemplo, reenviando ".sinmeta" como sticker, o cualquier respuesta tipo sticker), el
+// mensaje llega como stickerMessage con su propio contextInfo, y antes no se revisaba ese caso.
+function obtenerCitado(msg) {
+  const m = msg.message || {};
+  return m.extendedTextMessage?.contextInfo
+    || m.imageMessage?.contextInfo
+    || m.videoMessage?.contextInfo
+    || m.stickerMessage?.contextInfo
+    || m.buttonsResponseMessage?.contextInfo
+    || m.templateButtonReplyMessage?.contextInfo
+    || null;
+}
+
 module.exports = {
   name: 'sinmeta',
   aliases: ['limpiarsticker', 'stickernormal', 'sinexif', 'nometa'],
   category: 'fun',
   description: 'Le borra todos los metadatos (VIP, paquete, autor) a un sticker y lo manda como sticker normal. Responde al sticker.',
   execute: async (sock, jid, msg, { prefix, texto }) => {
-    const ctx = msg.message?.extendedTextMessage?.contextInfo || msg.message?.imageMessage?.contextInfo;
+    const ctx = obtenerCitado(msg);
     const citado = ctx?.quotedMessage;
     const st = citado?.stickerMessage;
     if (!st) {
+      // PARCHE-SINMETA-DIAG: si llego un mensaje citado pero sin stickerMessage, dejamos huella de que tipo era
+      if (citado) console.log('[sinmeta][diagnostico] se cito algo, pero no es un sticker. Tipo citado:', Object.keys(citado).join(', '));
       return sock.sendMessage(jid, {
         text: advertencia(`Responde a un *sticker* con ${prefix}sinmeta y te lo mando como sticker normal, sin metadatos.\nSi tiene sonido lo conserva (${prefix}sinmeta sinaudio para dejarlo mudo).\nTambien: ${prefix}sinmeta Mi paquete | Mi nombre`, { titulo: 'FALTA EL STICKER' })
       }, { quoted: msg });
     }
+    diagnostico(citado, st); // PARCHE-SINMETA-DIAG
     try {
       const resto = String(texto || '').trim().split(/\s+/).slice(1).join(' ').trim();
       const sinAudio = /^sinaudio\b|^mudo\b/i.test(resto);
       const textoMeta = sinAudio ? resto.replace(/^\S+\s*/, '') : resto;
 
-      const original = await downloadMediaMessage({ message: citado }, 'buffer', {});
-      let webp = await limpiarWebp(original);
+      let original;
+      try {
+        original = await downloadMediaMessage({ message: citado }, 'buffer', {});
+      } catch (e) {
+        console.error('[sinmeta] no pude descargar el sticker original:', e.message);
+        return sock.sendMessage(jid, { text: cajaError('No pude descargar ese sticker (puede que ya haya expirado o sea de "ver una vez").') }, { quoted: msg });
+      }
+
+      let webp;
+      try {
+        webp = await limpiarWebp(original);
+      } catch (e) {
+        // PARCHE-SINMETA-DIAG: aqui es donde fallarian los stickers "de pantalla completa" si no son un WebP normal
+        console.error('[sinmeta] el sticker citado no se pudo leer como WebP normal:', e.message, '| primeros bytes:', original?.slice(0, 16).toString('hex'));
+        return sock.sendMessage(jid, { text: cajaError('Ese sticker no es un WebP normal (puede ser uno de los nuevos stickers de avatar/IA de WhatsApp), así que no lo puedo limpiar todavía.') }, { quoted: msg });
+      }
       if (textoMeta) {
         const [p, ...a] = textoMeta.split('|');
         webp = await addExif(webp, p.trim().slice(0, 60), a.join('|').trim().slice(0, 60));
