@@ -26,7 +26,7 @@ const hace = (t) => {
 };
 
 const TABS = [
-  ['inicio', '🏠', 'Inicio'], ['chat', '💬', 'Chat'], ['comandos', '📚', 'Comandos'], ['musica', '🎵', 'Musica'],
+  ['inicio', '🏠', 'Inicio'], ['chat', '💬', 'Chat'], ['global', '🌐', 'Chat global'], ['comandos', '📚', 'Comandos'], ['musica', '🎵', 'Musica'],
   ['juegos', '🎮', 'Juegos'], ['subbot', '🤖', 'Subbots'], ['cuenta', '👤', 'Cuenta'], ['owner', '👑', 'Owner']
 ];
 const ABAJO = ['inicio', 'chat', 'comandos', 'juegos', 'cuenta'];
@@ -58,7 +58,7 @@ document.addEventListener('click', (e) => {
 async function pintar() {
   if (!yo.numero && vista !== 'inicio' && vista !== 'comandos') { vista = 'inicio'; }
   if (vista === 'owner' && !yo.owner) vista = 'inicio';
-  const fn = { inicio: vInicio, chat: vChat, comandos: vComandos, musica: vMusica, juegos: vJuegos, subbot: vSubbot, cuenta: vCuenta, owner: vOwner }[vista];
+  const fn = { inicio: vInicio, chat: vChat, global: vGlobal, comandos: vComandos, musica: vMusica, juegos: vJuegos, subbot: vSubbot, cuenta: vCuenta, owner: vOwner }[vista];
   marco('<div class="m">Cargando…</div>');
   await fn();
   window.scrollTo(0, 0);
@@ -127,6 +127,7 @@ async function vInicio() {
   <div class="grid">${[['💰', 'Mi dinero', 'balance'], ['🪪', 'Mi perfil', 'perfil'], ['🎁', 'Recompensa diaria', 'daily'], ['⛏️', 'Trabajar', 'trabajar'], ['🃏', 'Mi album', 'album'], ['🏆', 'Ranking', 'top']].map((f) => `<button class="tile" data-cmd="${f[2]}"><span class="e">${f[0]}</span><b>${f[1]}</b><span class="m">.${f[2]}</span></button>`).join('')}</div>
   <div class="sep"></div><h3>Explorar</h3>
   <div class="grid"><button class="tile" data-v="chat"><span class="e">💬</span><b>Chat</b><span class="m">Escribe cualquier comando</span></button>
+  <button class="tile" data-v="global"><span class="e">🌐</span><b>Chat global</b><span class="m">Habla con todos los que entraron</span></button>
   <button class="tile" data-v="comandos"><span class="e">📚</span><b>Todos los comandos</b><span class="m">Por categoria, con buscador</span></button>
   <button class="tile" data-v="musica"><span class="e">🎵</span><b>Musica</b><span class="m">Buscar y descargar</span></button>
   <button class="tile" data-v="juegos"><span class="e">🎮</span><b>Juegos</b><span class="m">Arcade y premios</span></button>
@@ -351,3 +352,55 @@ async function iniciar() {
   pintar();
 }
 iniciar();
+
+// ---------- chat global (PARCHE-CHATGLOBAL) ----------
+function gBurbuja(m) {
+  const mio = m.numero === yo.numero;
+  const nombre = esc(m.nombre || ('+' + String(m.numero).slice(-4)));
+  const corona = m.owner ? ' 👑' : '';
+  const borrar = (yo.owner && !mio) ? `<button class="gdel" data-id="${esc(m.id)}" title="Borrar">🗑</button>` : '';
+  return `<div class="b ${mio ? 'yo' : 'otro'}" data-id="${esc(m.id)}">${mio ? '' : `<div class="remitente">${nombre}${corona}</div>`}<div class="gtxt">${esc(m.t)}</div>${borrar}</div>`;
+}
+let gEventSource = null;
+function gCerrar() { if (gEventSource) { try { gEventSource.close(); } catch (_) { /* ya cerrado */ } gEventSource = null; } }
+async function vGlobal() {
+  gCerrar();
+  if (!yo.numero) { vista = 'inicio'; location.hash = 'inicio'; return vInicio(); }
+  marco(`<div class="chatbox"><div class="msgs" id="gmsgs"></div>
+  <div class="entrada"><input id="gtxt" placeholder="Escribe un mensaje para todos…" autocomplete="off" maxlength="400" enterkeyhint="send"><button class="envia" id="genv" aria-label="Enviar">➤</button></div></div>`);
+  const cont = $('#gmsgs');
+  const vacioHTML = '<div class="vacio"><div class="e">🌐</div><b>Chat global</b><div class="m">Aqui hablan todos los que entraron a la pagina. Se respetuoso 🙂</div></div>';
+  const r = await api('/api/global/historial');
+  const hist = (r && r.mensajes) || [];
+  cont.innerHTML = hist.length ? hist.map(gBurbuja).join('') : vacioHTML;
+  cont.scrollTop = cont.scrollHeight;
+  cont.onclick = (e) => {
+    const b = e.target.closest('.gdel'); if (!b) return;
+    const el = b.closest('[data-id]'); api('/api/global/borrar', { id: b.dataset.id });
+    if (el) el.remove();
+  };
+  gEventSource = new EventSource('/api/global/stream');
+  gEventSource.addEventListener('msg', (e) => {
+    const m = JSON.parse(e.data);
+    const v = cont.querySelector('.vacio'); if (v) v.remove();
+    const cerca = cont.scrollHeight - cont.scrollTop - cont.clientHeight < 150;
+    cont.insertAdjacentHTML('beforeend', gBurbuja(m));
+    if (cerca || m.numero === yo.numero) cont.scrollTop = cont.scrollHeight;
+  });
+  gEventSource.addEventListener('borrado', (e) => {
+    const { id } = JSON.parse(e.data);
+    const el = cont.querySelector(`[data-id="${CSS.escape(id)}"]`); if (el) el.remove();
+    if (!cont.querySelector('[data-id]')) cont.innerHTML = vacioHTML;
+  });
+  const txt = $('#gtxt'), btn = $('#genv');
+  const enviar = async () => {
+    const t = txt.value.trim(); if (!t) return;
+    txt.value = ''; btn.disabled = true;
+    const r2 = await api('/api/global/enviar', { texto: t });
+    if (r2.error) aviso(r2.error, 'err');
+    btn.disabled = false; txt.focus();
+  };
+  btn.onclick = enviar; txt.onkeydown = (e) => { if (e.key === 'Enter') enviar(); };
+  txt.focus();
+}
+window.addEventListener('hashchange', () => { if (location.hash.slice(1) !== 'global') gCerrar(); });
