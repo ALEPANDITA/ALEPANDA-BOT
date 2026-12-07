@@ -3,6 +3,11 @@ const { esOwnerBot } = require('../../lib/permisos');
 const { advertencia, error: cajaError } = require('../../lib/estilo');
 const apagados = require('../../lib/apagados');
 
+// PARCHE-APAGAR-PRIVADO: jid real de quien mandó el comando (en grupo: el participante; en DM: el mismo chat)
+function remitenteDe(msg) {
+  return msg.key?.participant || msg.key?.remoteJid;
+}
+
 function codigoDeLink(texto) {
   const m = /chat\.whatsapp\.com\/(?:invite\/)?([A-Za-z0-9]{10,32})/i.exec(String(texto || ''));
   return m ? m[1] : null;
@@ -72,11 +77,14 @@ const apagar = {
 
     const nombre = grupo.nombre ? `*${grupo.nombre}*` : 'ese grupo';
     const esteGrupo = grupo.id === jid;
-    await sock.sendMessage(jid, {
+    // PARCHE-APAGAR-PRIVADO: si lo apagaste "por fuera" (con link, desde otro chat/grupo),
+    // la confirmacion te llega SOLO a ti por privado, no al chat donde escribiste el comando.
+    const destino = esteGrupo ? jid : remitenteDe(msg);
+    await sock.sendMessage(destino, {
       text: esteGrupo
         ? `🔇 Bot apagado en este grupo. No voy a responder a nadie aqui.\nUn owner me enciende con *${prefix}encender* (aqui mismo o con el link del grupo).`
         : `🔇 Apague el bot en ${nombre}. Ahi no responde a nadie.${aviso}\nPara encenderlo: *${prefix}encender <link del grupo>*`
-    }, { quoted: msg });
+    }, esteGrupo ? { quoted: msg } : {});
   }
 };
 
@@ -99,11 +107,14 @@ const encender = {
 
     const estaba = apagados.encender(grupo.id);
     const nombre = grupo.nombre ? `*${grupo.nombre}*` : 'ese grupo';
-    await sock.sendMessage(jid, {
+    // PARCHE-APAGAR-PRIVADO: mismo criterio que .apagar
+    const esteGrupo = grupo.id === jid;
+    const destino = esteGrupo ? jid : remitenteDe(msg);
+    await sock.sendMessage(destino, {
       text: estaba
         ? `🔊 Bot encendido en ${nombre}. Ya vuelvo a responder ahi.`
         : `ℹ️ El bot no estaba apagado en ${nombre}.`
-    }, { quoted: msg });
+    }, esteGrupo ? { quoted: msg } : {});
   }
 };
 

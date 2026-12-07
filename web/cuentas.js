@@ -1,7 +1,7 @@
 // PARCHE-CUENTAS: "Mis cuentas": tus numeros conectados, con una pantalla tipo WhatsApp Web (chats, mensajes, fotos, audios, enviar).
 (function () {
   'use strict';
-  var S = { cuentas: [], id: null, chat: null, chatInfo: null, msgs: [], nombres: {}, hayMas: false, q: '', cita: null, adj: null, grab: null, sig: '', lista: '', tk: 0 };
+  var S = { cuentas: [], id: null, chat: null, chatInfo: null, msgs: [], nombres: {}, hayMas: false, q: '', cita: null, adj: null, grab: null, sig: '', lista: '', tk: 0, filtro: 'todos' };
   var URLB = '/api/cuentas/';
   var q = function (s) { return document.querySelector(s); };
   var u = function (ruta, extra) { return URLB + ruta + '?cuenta=' + encodeURIComponent(S.id) + (extra || ''); };
@@ -60,17 +60,18 @@
 
   // ================= WhatsApp =================
   function abrir(id) {
-    S.id = id; S.chat = null; S.msgs = []; S.cita = null; S.adj = null; S.q = ''; S.sig = ''; S.lista = ''; S.tk++;
+    S.id = id; S.chat = null; S.msgs = []; S.cita = null; S.adj = null; S.q = ''; S.sig = ''; S.lista = ''; S.filtro = 'todos'; S.tk++;
     var c = S.cuentas.find(function (x) { return x.id === id; }) || {};
-    marco('<div class="wa" id="wa"><aside class="wa-l"><div class="wa-lh"><button class="btn s" id="wa-atras" title="Mis cuentas">←</button><select id="wa-acc">' + S.cuentas.map(function (x) { return '<option value="' + esc(x.id) + '"' + (x.id === id ? ' selected' : '') + '>' + esc(x.alias || ('+' + x.numero)) + '</option>'; }).join('') + '</select><span id="wa-est" class="wa-est"></span></div>' +
-      '<div class="wa-bq"><input id="wa-q" placeholder="Buscar chat o mensaje" autocomplete="off"></div><div class="wa-chats" id="wa-chats"><div class="m" style="padding:16px">Cargando chats…</div></div></aside>' +
+    marco('<div class="wa" id="wa"><aside class="wa-l"><div class="wa-lh"><button class="wa-ib" id="wa-atras" title="Mis cuentas">←</button>' + avatar(c.alias || c.numero || '?', '', id) + '<select id="wa-acc">' + S.cuentas.map(function (x) { return '<option value="' + esc(x.id) + '"' + (x.id === id ? ' selected' : '') + '>' + esc(x.alias || ('+' + x.numero)) + '</option>'; }).join('') + '</select><span id="wa-est" class="wa-est"></span></div>' +
+      '<div class="wa-bq"><span class="wa-lupa">🔍</span><input id="wa-q" placeholder="Buscar un chat o iniciar uno nuevo" autocomplete="off"></div><div class="wa-pills" id="wa-pills"><button data-f="todos" class="on">Todos</button><button data-f="nl">No leídos</button><button data-f="g">Grupos</button></div><div class="wa-chats" id="wa-chats"><div class="m" style="padding:16px">Cargando chats…</div></div></aside>' +
       '<section class="wa-c" id="wa-c">' + vacio() + '</section></div>');
     q('#wa-atras').onclick = cuentasUI;
     q('#wa-acc').onchange = function () { abrir(this.value); };
     q('#wa-q').oninput = function () { S.q = this.value; cargarChats(true); };
+    document.querySelectorAll('#wa-pills [data-f]').forEach(function (b) { b.onclick = function () { S.filtro = b.dataset.f; document.querySelectorAll('#wa-pills [data-f]').forEach(function (x) { x.classList.toggle('on', x === b); }); cargarChats(true); }; });
     cargarChats(true); bucle(S.tk);
   }
-  function vacio() { return '<div class="wa-vacio"><div class="e">💬</div><b>WhatsApp en tu servidor</b><p class="m">Elige un chat de la izquierda para leer y responder.</p></div>'; }
+  function vacio() { return '<div class="wa-vacio"><div class="e">💬</div><h2>WhatsApp en tu servidor</h2><p class="m">Elige un chat de la izquierda para leer y responder.<br>También puedes escribir comandos del bot en cualquier chat.</p><p class="m wa-cif">🔒 Tus chats se guardan solo en tu servidor</p></div>'; }
   async function bucle(tk) {
     var n = 0;
     while (S.tk === tk && q('#wa')) {
@@ -84,33 +85,36 @@
     var est = q('#wa-est'); var c = S.cuentas.find(function (x) { return x.id === S.id; });
     if (d.error) { caja.innerHTML = '<div class="m" style="padding:16px">' + esc(d.error) + '</div>'; if (est) est.textContent = '🔴'; return; }
     if (est) est.textContent = '🟢';
-    var sig = JSON.stringify(d.chats.map(function (c) { return [c.id, c.ts, c.unread, c.name, c.prev, c.foto]; }));
+    var lista = d.chats.filter(function (c) { return S.filtro === 'nl' ? c.unread > 0 : S.filtro === 'g' ? c.g : true; });
+    var sig = S.filtro + JSON.stringify(lista.map(function (c) { return [c.id, c.ts, c.unread, c.name, c.prev, c.foto]; }));
     if (!forzar && sig === S.lista) return; S.lista = sig;
-    caja.innerHTML = d.chats.map(function (c) {
+    caja.innerHTML = lista.map(function (c) {
       return '<button class="wa-ch' + (c.id === S.chat ? ' on' : '') + '" data-cid="' + esc(c.id) + '">' + avatar(c.name, c.foto, c.id) + '<span class="wa-cm"><span class="wa-cn"><b>' + esc(c.name) + '</b><span class="m">' + corto(c.ts) + '</span></span><span class="wa-cp"><span class="m">' + (c.prevMe ? '✓ ' : '') + esc(c.prev || '') + '</span>' + (c.unread ? '<i class="wa-ub">' + c.unread + '</i>' : '') + '</span></span></button>';
-    }).join('') || '<div class="m" style="padding:16px">' + (S.q ? 'Sin resultados.' : 'Todavía no hay chats. Si acabas de vincular, espera unos segundos mientras WhatsApp manda tu historial.') + '</div>';
+    }).join('') || '<div class="m" style="padding:16px">' + (S.q || S.filtro !== 'todos' ? 'Sin resultados.' : 'Todavía no hay chats. Si acabas de vincular, espera unos segundos mientras WhatsApp manda tu historial.') + '</div>';
     caja.querySelectorAll('[data-cid]').forEach(function (b) { b.onclick = function () { abrirChat(b.dataset.cid); }; });
   }
   function abrirChat(id) {
     S.chat = id; S.msgs = []; S.cita = null; S.adj = null; S.sig = ''; S.hayMas = false;
     var w = q('#wa'); if (w) w.classList.add('ch');
-    q('#wa-c').innerHTML = '<header class="wa-ch-h"><button class="btn s wa-vol" id="wa-vol">←</button><span id="wa-hd"></span><span style="flex:1"></span><button class="btn s" id="wa-leer" title="Marcar como leído en WhatsApp (el otro verá los ✓✓ azules)">✓✓ Marcar leído</button></header>' +
+    q('#wa-c').innerHTML = '<header class="wa-ch-h"><button class="wa-ib wa-vol" id="wa-vol">←</button><span id="wa-hd"></span><span style="flex:1"></span><button class="wa-ib" id="wa-leer" title="Marcar como leído en WhatsApp (el otro verá los ✓✓ azules)">✓✓</button></header>' +
       '<div class="wa-msgs" id="wa-m"><div class="m" style="padding:16px">Cargando…</div></div><div id="wa-aviso"></div>' +
-      '<footer class="wa-comp"><button class="btn s" id="wa-adj" title="Adjuntar">📎</button><input type="file" id="wa-file" hidden><textarea id="wa-t" rows="1" placeholder="Escribe un mensaje"></textarea><button class="btn s" id="wa-mic" title="Nota de voz">🎤</button><button class="btn p wa-env" id="wa-env">➤</button></footer>';
+      '<footer class="wa-comp"><button class="wa-ib" id="wa-adj" title="Adjuntar">📎</button><input type="file" id="wa-file" hidden><textarea id="wa-t" rows="1" placeholder="Mensaje o comando"></textarea><button class="wa-ib" id="wa-mic" title="Nota de voz">🎤</button><button class="wa-ib wa-env" id="wa-env" title="Enviar">➤</button></footer>';
     q('#wa-vol').onclick = function () { S.chat = null; q('#wa').classList.remove('ch'); q('#wa-c').innerHTML = vacio(); cargarChats(true); };
     q('#wa-leer').onclick = async function () { var r = await api(u('leido'), { chat: S.chat }); aviso(r.error || 'Marcado como leído', r.error ? 'err' : 'ok'); cargarChats(true); };
     q('#wa-env').onclick = enviar;
     q('#wa-t').onkeydown = function (e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); enviar(); } };
-    q('#wa-t').oninput = function () { this.style.height = 'auto'; this.style.height = Math.min(this.scrollHeight, 140) + 'px'; };
+    q('#wa-t').oninput = function () { this.style.height = 'auto'; this.style.height = Math.min(this.scrollHeight, 140) + 'px'; botonEnvio(); };
     q('#wa-adj').onclick = function () { q('#wa-file').click(); };
     q('#wa-file').onchange = function () { var f = this.files[0]; this.value = ''; if (!f) return; if (f.size > 40 * 1048576) { aviso('Máximo 40 MB', 'err'); return; } S.adj = f; pintarAviso(); };
     q('#wa-mic').onclick = grabar;
-    cargarMsgs(true); cargarChats(true);
+    botonEnvio(); cargarMsgs(true); cargarChats(true);
   }
+  // como WhatsApp: con texto o adjunto sale ➤ ; vacio sale 🎤
+  function botonEnvio() { var t = q('#wa-t'); if (!t) return; var hay = !!(t.value.trim() || S.adj); var e = q('#wa-env'), m = q('#wa-mic'); if (e) e.style.display = hay ? '' : 'none'; if (m) m.style.display = hay ? 'none' : ''; }
   function pintarAviso() {
     var a = q('#wa-aviso'); if (!a) return;
     a.innerHTML = (S.cita ? '<div class="wa-av2"><span>↩️ ' + esc(S.cita.texto || S.cita.tipo) + '</span><button class="btn s" id="wa-xc">✕</button></div>' : '') + (S.adj ? '<div class="wa-av2"><span>📎 ' + esc(S.adj.name) + ' · ' + Math.round(S.adj.size / 1024) + ' KB <span class="m">(el texto de abajo será el pie)</span></span><button class="btn s" id="wa-xa">✕</button></div>' : '');
-    var xc = q('#wa-xc'); if (xc) xc.onclick = function () { S.cita = null; pintarAviso(); };
+    botonEnvio(); var xc = q('#wa-xc'); if (xc) xc.onclick = function () { S.cita = null; pintarAviso(); };
     var xa = q('#wa-xa'); if (xa) xa.onclick = function () { S.adj = null; pintarAviso(); };
   }
   function mediaUrl(m) { return u('media', '&chat=' + encodeURIComponent(m.chat) + '&mid=' + encodeURIComponent(m.id)); }
@@ -150,7 +154,7 @@
     var d = await api(u('msgs', '&chat=' + encodeURIComponent(chat) + '&n=80')); if (S.chat !== chat) return;
     if (d.error) { var c = q('#wa-m'); if (c) c.innerHTML = '<div class="m" style="padding:16px">' + esc(d.error) + '</div>'; return; }
     S.chatInfo = d.chat; S.nombres = d.nombres || {};
-    var hd = q('#wa-hd'); if (hd) hd.innerHTML = avatar(d.chat.name, d.chat.foto, d.chat.id) + '<b>' + esc(d.chat.name) + '</b>';
+    var hd = q('#wa-hd'); if (hd) hd.innerHTML = avatar(d.chat.name, d.chat.foto, d.chat.id) + '<span class="wa-hn"><b>' + esc(d.chat.name) + '</b><small>' + (d.chat.g ? 'grupo' : (/@s\.whatsapp\.net$/.test(d.chat.id) ? '+' + esc(d.chat.id.split('@')[0]) : '')) + '</small></span>';
     var sig = JSON.stringify(d.mensajes.map(function (m) { return [m.id, m.est, m.editado, m.borrado, m.rx]; }));
     if (!bajar && sig === S.sig) return; var primera = !S.sig; S.sig = sig;
     var viejos = S.msgs.filter(function (m) { return d.mensajes.length && m.ts < d.mensajes[0].ts; });
@@ -170,7 +174,7 @@
       r = await api(u('enviar-media'), { chat: S.chat, tipo: tipo, datos: await aB64(f), mime: f.type, nombre: f.name, pie: texto, cita: S.cita && S.cita.id });
     } else r = await api(u('enviar'), { chat: S.chat, texto: texto, cita: S.cita && S.cita.id });
     bt.disabled = false; if (r.error) { aviso(r.error, 'err'); return; }
-    t.value = ''; t.style.height = 'auto'; S.cita = null; S.adj = null; pintarAviso(); await cargarMsgs(true); cargarChats(true);
+    t.value = ''; t.style.height = 'auto'; S.cita = null; S.adj = null; pintarAviso(); botonEnvio(); await cargarMsgs(true); cargarChats(true);
   }
   async function grabar() {
     var b = q('#wa-mic');

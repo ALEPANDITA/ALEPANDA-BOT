@@ -142,7 +142,10 @@ async function autoEliminarSubbot(motivo) {
   }, 1000);
 }
 
-const CODIGO_PROPIO = 'ALEPANDA';          // codigo de vinculacion personalizado (8 letras/numeros)
+// PARCHE-CUENTAS-SUBBOT: cuenta personal = tiene personal.json (codigo exclusivo + acceso a chats desde la pagina)
+let PERSONAL = null, CODIGO_PERSONAL = null;
+try { const pj = path.join(CARPETA_SUBBOT, 'personal.json'); if (fs.existsSync(pj)) { CODIGO_PERSONAL = JSON.parse(fs.readFileSync(pj, 'utf-8')).codigo || null; PERSONAL = require('./lib/cuenta-web').arrancar({ id: SUBBOT_ID, dir: CARPETA_SUBBOT }); } } catch (e) { console.error('[cuenta-web]', e.message); }
+const CODIGO_PROPIO = CODIGO_PERSONAL || 'ALEPANDA';          // codigo de vinculacion personalizado (8 letras/numeros)
 const MINUTOS_PARA_VINCULAR = 5;            // tiempo para meter el codigo en WhatsApp antes de borrar el subbot
 const MAX_EDAD_MENSAJE_S = 90;              // mensajes mas viejos (historial) se ignoran para no repetir comandos
 
@@ -187,10 +190,12 @@ async function iniciarSubbot() {
     browser: Browsers.ubuntu('Chrome'),
     defaultQueryTimeoutMs: 60000,
     connectTimeoutMs: 60000,
-    keepAliveIntervalMs: 10000
+    keepAliveIntervalMs: 10000,
+    ...(PERSONAL ? { syncFullHistory: true, markOnlineOnConnect: false } : {})
   });
   sockActual = sock;
   try { require('./lib/subbot-actividad').envolver(sock, SUBBOT_ID); } catch (e) { console.error('[actividad]', e.message); } // PARCHE-ACTIVIDAD
+  try { if (PERSONAL) PERSONAL.enganchar(sock); } catch (e) { console.error('[cuenta-web]', e.message); } // PARCHE-CUENTAS-SUBBOT
 
   let pidiendoCodigo = false;
   let codigoPedido = false;
