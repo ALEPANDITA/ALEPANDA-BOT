@@ -209,6 +209,20 @@ async function fotoDe(jid) {
   fotosCache.set(jid, { url, t: Date.now() }); return url;
 }
 
+// PARCHE-FOTOS: fotos de perfil en segundo plano (nunca bloquean la respuesta)
+const colaFotos = new Set(); let sacandoFoto = false;
+const fotoYa = (jid) => { const c = fotosCache.get(jid); return (c && c.url) || null; };
+function pedirFoto(jid) { const c = fotosCache.get(jid); if ((c && Date.now() - c.t < 3600e3) || colaFotos.has(jid) || colaFotos.size > 300) return; colaFotos.add(jid); if (!sacandoFoto) vaciarFotos(); }
+async function vaciarFotos() {
+  sacandoFoto = true;
+  while (colaFotos.size) {
+    const jid = colaFotos.values().next().value; colaFotos.delete(jid);
+    try { await Promise.race([fotoDe(jid), new Promise((_, no) => setTimeout(() => no(new Error('tiempo')), 8000))]); } catch (_) { fotosCache.set(jid, { url: null, t: Date.now() - 3000e3 }); }
+    await new Promise((r) => setTimeout(r, 400));
+  }
+  sacandoFoto = false;
+}
+
 async function manejar(req, res) {
   if (req.headers['x-cuenta-key'] !== CLAVE) { json(res, 403, { error: 'No autorizado' }); return; }
   const u = new URL(req.url, 'http://x'), ruta = u.pathname;
@@ -222,7 +236,7 @@ async function manejar(req, res) {
       let lista = Object.values(leerJson(RUTA_CHATS, {}));
       if (qv) lista = lista.filter((c) => (c.name || '').toLowerCase().includes(qv) || (c.prev || '').toLowerCase().includes(qv));
       lista.sort((a, b) => b.ts - a.ts); lista = lista.slice(0, 200);
-      for (const c of lista) if (!c.foto) c.foto = await fotoDe(c.id).catch(() => null);
+      for (const c of lista) if (!c.foto) { c.foto = fotoYa(c.id); if (!c.foto) pedirFoto(c.id); }
       return json(res, 200, { chats: lista });
     }
     if (ruta === '/msgs' && req.method === 'GET') {
@@ -232,7 +246,7 @@ async function manejar(req, res) {
       const hayMas = hist.length > n; hist = hist.slice(-n);
       const chatsReg = leerJson(RUTA_CHATS, {}); const ci = chatsReg[chat] || { id: chat, name: nombres.get(chat) || num(chat), g: chat.endsWith('@g.us') };
       const nombresChat = {}; if (ci.g) for (const m of hist) if (m.de && !m.me) nombresChat[m.de] = nombres.get(m.de + '@s.whatsapp.net') || m.nombre || m.de;
-      return json(res, 200, { mensajes: hist, hayMas, chat: { id: chat, name: ci.name, foto: await fotoDe(chat).catch(() => null), g: ci.g }, nombres: nombresChat });
+      return json(res, 200, { mensajes: hist.map((m) => ({ ...m, chat })), hayMas, chat: { id: chat, name: ci.name, foto: (pedirFoto(chat), fotoYa(chat)), g: ci.g }, nombres: nombresChat });
     }
     if (ruta === '/media' && req.method === 'GET') {
       const chat = u.searchParams.get('chat') || '', mid = u.searchParams.get('mid') || '';

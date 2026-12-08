@@ -102,3 +102,10 @@ parche-*.js
 .env.web
 database/web-*
 cuentas/
+cuentas/
+subbots/
+auth_info/
+*.antes-*
+*.antes
+node_modules/
+commands/nsfw/boobs_cache/

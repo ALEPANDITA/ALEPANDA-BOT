@@ -455,18 +455,11 @@ async function startBot() {
     ).trim();
     const esGrupo = jid.endsWith('@g.us');
 
-    // Grupo apagado con .apagar: el bot no responde a nadie ahi. Unica excepcion: un owner con .encender
+    // Grupo apagado con .apagar: el bot no responde a nadie ahi.
+    // PARCHE-APAGAR-OWNER: un owner SI sigue recibiendo respuesta normal (cualquier comando, no solo .encender);
+    // a todos los demas se les sigue ignorando por completo.
     try {
-      if (esGrupo && require('./lib/apagados').estaApagado(jid)) {
-        const dbApagado = leerDB();
-        let prefixApagado = getGrupo(dbApagado, jid).prefix || config.prefix || '.';
-        try { prefixApagado = require('./lib/multiprefix').detectar(texto, prefixApagado, comandos, normalizarComando) || prefixApagado; } catch (e) { /* prefijo normal */ } // PARCHE-MULTIPREFIX
-        if (texto.startsWith(prefixApagado)) {
-          const cmdApagado = comandos.get(normalizarComando(texto.slice(prefixApagado.length).trim().split(/\s+/)[0]));
-          if (cmdApagado && cmdApagado.permiteApagado && await esOwnerBot(sock, config, msg)) {
-            await cmdApagado.execute(sock, jid, msg, { prefix: prefixApagado, texto, comandos });
-          }
-        }
+      if (esGrupo && require('./lib/apagados').estaApagado(jid) && !(await esOwnerBot(sock, config, msg))) {
         return;
       }
     } catch (e) { console.error('[apagados]', e); return; }
