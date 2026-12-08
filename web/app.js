@@ -153,7 +153,7 @@ async function vChat() {
   const lista = await cargarCmds();
   const clave = 'chat:' + yo.numero;
   const hist = leer(clave, []);
-  marco(`<div class="chatbox"><div class="msgs" id="msgs"></div><div class="sug" id="sug"></div>
+  marco(conmutador('chat') + `<div class="chatbox"><div class="msgs" id="msgs"></div><div class="sug" id="sug"></div>
   <div class="entrada"><input id="txt" placeholder="Escribe un comando, ej: balance" autocomplete="off" autocapitalize="off" enterkeyhint="send"><button class="envia" id="go" aria-label="Enviar">➤</button></div></div>`);
   const cont = $('#msgs');
   const pintarMsgs = () => {
@@ -353,49 +353,91 @@ async function iniciar() {
 }
 iniciar();
 
-// ---------- chat global (PARCHE-CHATGLOBAL) ----------
+// ---------- chat global (PARCHE-CHATGLOBAL + PARCHE-CHATGLOBAL-BOT) ----------
+let gEventSource = null, gMiembros = [], gAdulto = false;
+function conmutador(act) {
+  return '<div class="seg"><button data-v="chat" class="' + (act === 'chat' ? 'on' : '') + '">💬 Chat</button><button data-v="global" class="' + (act === 'global' ? 'on' : '') + '">🌐 Chat global</button></div>';
+}
+function gNombreDe(numero) {
+  const m = gMiembros.find((x) => x.numero === String(numero));
+  return (m && m.nombre) || ('+' + String(numero).slice(-4));
+}
+function gTexto(t) { // esc + @numero -> @Nombre resaltado
+  return esc(t).replace(/@(\d{8,15})/g, (_, n) => '<span class="mn">@' + esc(gNombreDe(n)) + '</span>');
+}
+function gBurbujaBot(m) {
+  const cab = '<div class="remitente">🐼 ALEPANDA' + (m.paraNombre || m.para ? ' · para ' + esc(m.paraNombre || ('+' + String(m.para).slice(-4))) : '') + '</div>';
+  const borrar = yo.owner ? '<button class="gdel" data-id="' + esc(m.id) + '" title="Borrar">🗑</button>' : '';
+  let cuerpo;
+  if (m.nsfw && !gAdulto) cuerpo = '<div class="nsfwoculto">🔞 Contenido +18 oculto. Confirma tu edad en <b>Cuenta</b> para verlo.</div>';
+  else {
+    const partes = (m.salida || []).map((o) => (o.tipo === 'texto' ? '<div class="gtxt">' + gTexto(o.texto) + '</div>' : mediaHTML(o) + (o.texto && o.tipo !== 'document' ? '<div class="gtxt">' + gTexto(o.texto) + '</div>' : ''))).join('');
+    cuerpo = m.nsfw ? '<div class="nsfw" title="Toca para ver">' + partes + '<span class="nsfwtag">🔞 Toca para ver</span></div>' : partes;
+  }
+  return '<div class="b bot gbot" data-id="' + esc(m.id) + '">' + cab + (cuerpo || '(sin respuesta)') + borrar + '</div>';
+}
 function gBurbuja(m) {
+  if (m.bot) return gBurbujaBot(m);
   const mio = m.numero === yo.numero;
   const nombre = esc(m.nombre || ('+' + String(m.numero).slice(-4)));
   const corona = m.owner ? ' 👑' : '';
-  const borrar = (yo.owner && !mio) ? `<button class="gdel" data-id="${esc(m.id)}" title="Borrar">🗑</button>` : '';
-  return `<div class="b ${mio ? 'yo' : 'otro'}" data-id="${esc(m.id)}">${mio ? '' : `<div class="remitente">${nombre}${corona}</div>`}<div class="gtxt">${esc(m.t)}</div>${borrar}</div>`;
+  const borrar = (yo.owner && !mio) ? '<button class="gdel" data-id="' + esc(m.id) + '" title="Borrar">🗑</button>' : '';
+  return '<div class="b ' + (mio ? 'yo' : 'otro') + '" data-id="' + esc(m.id) + '">' + (mio ? '' : '<div class="remitente">' + nombre + corona + '</div>') + '<div class="gtxt">' + gTexto(m.t) + '</div>' + borrar + '</div>';
 }
-let gEventSource = null;
 function gCerrar() { if (gEventSource) { try { gEventSource.close(); } catch (_) { /* ya cerrado */ } gEventSource = null; } }
 async function vGlobal() {
   gCerrar();
   if (!yo.numero) { vista = 'inicio'; location.hash = 'inicio'; return vInicio(); }
-  marco(`<div class="chatbox"><div class="msgs" id="gmsgs"></div>
-  <div class="entrada"><input id="gtxt" placeholder="Escribe un mensaje para todos…" autocomplete="off" maxlength="400" enterkeyhint="send"><button class="envia" id="genv" aria-label="Enviar">➤</button></div></div>`);
+  marco(conmutador('global') + '<div class="chatbox"><div class="msgs" id="gmsgs"></div><div class="sug" id="gsug"></div>' +
+    '<div class="entrada"><input id="gtxt" placeholder="Mensaje para todos, o un comando: .menu  .abrazar @…" autocomplete="off" autocapitalize="off" maxlength="400" enterkeyhint="send"><button class="envia" id="genv" aria-label="Enviar">➤</button></div></div>');
   const cont = $('#gmsgs');
-  const vacioHTML = '<div class="vacio"><div class="e">🌐</div><b>Chat global</b><div class="m">Aqui hablan todos los que entraron a la pagina. Se respetuoso 🙂</div></div>';
-  const r = await api('/api/global/historial');
+  const vacioHTML = '<div class="vacio"><div class="e">🌐</div><b>Chat global</b><div class="m">Aquí hablan todos los que entraron a la página. También puedes usar el bot: escribe <b>.menu</b>, <b>.balance</b> o un comando con <b>@</b> para etiquetar a alguien. Sé respetuoso 🙂</div></div>';
+  const [r, rm, ry] = await Promise.all([api('/api/global/historial'), api('/api/global/miembros'), api('/api/yo')]);
+  gMiembros = (rm && rm.miembros) || []; gAdulto = !!(ry && ry.adulto);
+  if (!gMiembros.some((x) => x.numero === yo.numero)) gMiembros.push({ numero: yo.numero, nombre: yo.nombre || null });
   const hist = (r && r.mensajes) || [];
   cont.innerHTML = hist.length ? hist.map(gBurbuja).join('') : vacioHTML;
   cont.scrollTop = cont.scrollHeight;
   cont.onclick = (e) => {
+    const z = e.target.closest('[data-zoom]'); if (z) { const v = document.createElement('div'); v.className = 'visor'; v.innerHTML = '<img src="' + esc(z.dataset.zoom) + '" alt="">'; v.onclick = () => v.remove(); document.body.appendChild(v); return; }
+    const n = e.target.closest('.nsfw'); if (n) { n.classList.add('ver'); return; }
     const b = e.target.closest('.gdel'); if (!b) return;
     const el = b.closest('[data-id]'); api('/api/global/borrar', { id: b.dataset.id });
     if (el) el.remove();
   };
   gEventSource = new EventSource('/api/global/stream');
-  gEventSource.addEventListener('msg', (e) => {
+  gEventSource.addEventListener('msg', async (e) => {
     const m = JSON.parse(e.data);
+    if (!m.bot && m.numero && !gMiembros.some((x) => x.numero === m.numero)) gMiembros.push({ numero: m.numero, nombre: m.nombre || null, en_linea: true });
     const v = cont.querySelector('.vacio'); if (v) v.remove();
     const cerca = cont.scrollHeight - cont.scrollTop - cont.clientHeight < 150;
     cont.insertAdjacentHTML('beforeend', gBurbuja(m));
-    if (cerca || m.numero === yo.numero) cont.scrollTop = cont.scrollHeight;
+    if (cerca || m.numero === yo.numero || m.para === yo.numero) cont.scrollTop = cont.scrollHeight;
   });
   gEventSource.addEventListener('borrado', (e) => {
     const { id } = JSON.parse(e.data);
-    const el = cont.querySelector(`[data-id="${CSS.escape(id)}"]`); if (el) el.remove();
+    const el = cont.querySelector('[data-id="' + CSS.escape(id) + '"]'); if (el) el.remove();
     if (!cont.querySelector('[data-id]')) cont.innerHTML = vacioHTML;
   });
-  const txt = $('#gtxt'), btn = $('#genv');
+  const txt = $('#gtxt'), btn = $('#genv'), sug = $('#gsug');
+  const pintarSug = () => { // lista de miembros al escribir @
+    const m = /(^|\s)@([^\s@]*)$/.exec(txt.value.slice(0, txt.selectionStart == null ? txt.value.length : txt.selectionStart));
+    if (!m) { sug.innerHTML = ''; return; }
+    const q = m[2].toLowerCase();
+    const l = gMiembros.filter((x) => x.numero !== yo.numero && (!q || String(x.nombre || '').toLowerCase().includes(q) || x.numero.includes(q))).slice(0, 8);
+    sug.innerHTML = l.map((x) => '<button data-n="' + esc(x.numero) + '">' + (x.en_linea ? '🟢 ' : '') + esc(x.nombre || ('+' + x.numero.slice(-4))) + '</button>').join('');
+  };
+  sug.onclick = (e) => {
+    const b = e.target.closest('[data-n]'); if (!b) return;
+    const pos = txt.selectionStart == null ? txt.value.length : txt.selectionStart;
+    const antes = txt.value.slice(0, pos).replace(/@[^\s@]*$/, '@' + b.dataset.n + ' ');
+    txt.value = antes + txt.value.slice(pos); sug.innerHTML = ''; txt.focus();
+    try { txt.setSelectionRange(antes.length, antes.length); } catch (_) { /* sin cursor */ }
+  };
+  txt.oninput = pintarSug;
   const enviar = async () => {
     const t = txt.value.trim(); if (!t) return;
-    txt.value = ''; btn.disabled = true;
+    txt.value = ''; sug.innerHTML = ''; btn.disabled = true;
     const r2 = await api('/api/global/enviar', { texto: t });
     if (r2.error) aviso(r2.error, 'err');
     btn.disabled = false; txt.focus();

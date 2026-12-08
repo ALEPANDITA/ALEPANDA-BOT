@@ -47,6 +47,7 @@ module.exports = {
       const idVideo = ytd.idDeUrl(resuelto.url);
       if (waCache.leer(idVideo)) {
         await avisoP;
+        require('../../../lib/webmusica').guardarDeBot(sock, msg, resuelto); // PARCHE-MUSICA-BOT
         if (await waCache.reenviar(sock, jid, idVideo)) return;
       }
 
@@ -69,6 +70,7 @@ module.exports = {
         fileName: `${titulo}.mp3`
       });
       waCache.guardar(idVideo, enviado); // para reenviarla al instante la proxima vez
+      require('../../../lib/webmusica').guardarDeBot(sock, msg, { ...resuelto, url: resuelto.url, title: titulo }, { buffer }); // PARCHE-MUSICA-BOT
     } catch (err) {
       console.error(err);
       const textoError = err.code === 'NO_API_KEY'

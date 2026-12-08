@@ -89,6 +89,7 @@ module.exports = {
       // Cancion ya enviada antes: se reenvia con el recibo de WhatsApp (sin leer ni subir el mp3)
       if (!quiereVideo && waCache.leer(idVideo)) {
         await esperarFicha();
+        require('../../../lib/webmusica').guardarDeBot(sock, msg, video); // PARCHE-MUSICA-BOT
         if (await waCache.reenviar(sock, jid, idVideo)) return;
       }
 
@@ -120,6 +121,7 @@ module.exports = {
           fileName: `${titulo}.mp3`
         });
         waCache.guardar(idVideo, enviado); // para reenviarla al instante la proxima vez
+        require('../../../lib/webmusica').guardarDeBot(sock, msg, video, { buffer }); // PARCHE-MUSICA-BOT
       }
     } catch (err) {
       console.error(err);

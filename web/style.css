@@ -198,3 +198,15 @@ img,video{max-width:100%;border-radius:14px}
 .b.yo .gtxt,.b.otro .gtxt{white-space:pre-wrap;word-break:break-word}
 .gdel{position:absolute;top:6px;right:6px;background:none;border:0;color:var(--m);cursor:pointer;font-size:13px;opacity:.6;padding:2px}
 .gdel:hover{opacity:1;color:var(--no)}
+
+/* PARCHE-CHATGLOBAL-BOT */
+.seg{display:flex;gap:6px;margin:0 0 10px;background:var(--sf);border:1px solid var(--bd);border-radius:14px;padding:4px}
+.seg button{flex:1;border:0;background:transparent;color:var(--tx);padding:9px 6px;border-radius:10px;font-weight:700;font:inherit;font-weight:700;cursor:pointer}
+.seg button.on{background:var(--a);color:#fff}
+.seg+.chatbox{height:calc(100vh - var(--nav) - 168px);min-height:360px}
+@media(min-width:900px){.seg+.chatbox{height:calc(100vh - 176px)}}
+.mn{color:#1d8fd1;font-weight:700;background:rgba(29,143,209,.12);border-radius:5px;padding:0 3px}
+.b.gbot{max-width:92%}.b.gbot img,.b.gbot video{max-width:100%;border-radius:10px}
+.nsfw{position:relative;cursor:pointer}.nsfw:not(.ver) img,.nsfw:not(.ver) video{filter:blur(22px)}.nsfw.ver .nsfwtag{display:none}
+.nsfwtag{position:absolute;inset:0;display:grid;place-items:center;font-weight:800;color:#fff;text-shadow:0 1px 4px #000}
+.nsfwoculto{font-size:13px;opacity:.85}
