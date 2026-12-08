@@ -399,6 +399,7 @@ async function vGlobal() {
   gMiembros = (rm && rm.miembros) || []; gAdulto = !!(ry && ry.adulto);
   if (!gMiembros.some((x) => x.numero === yo.numero)) gMiembros.push({ numero: yo.numero, nombre: yo.nombre || null });
   const hist = (r && r.mensajes) || [];
+  if (r && r.ttl_min) cont.insertAdjacentHTML('beforebegin', '<div class="m" style="text-align:center;padding:6px;font-size:12px;opacity:.7">\u23f3 Los mensajes se borran solos a los ' + r.ttl_min + ' min</div>');
   cont.innerHTML = hist.length ? hist.map(gBurbuja).join('') : vacioHTML;
   cont.scrollTop = cont.scrollHeight;
   cont.onclick = (e) => {
