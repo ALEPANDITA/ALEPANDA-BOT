@@ -130,7 +130,7 @@ function normalizarPack(json, respaldoNombre = '') {
   };
 }
 
-async function buscarPacks(consulta) {
+async function buscarPacksViejo(consulta) {
   const json = await pedirJSON(API_BUSQUEDA(consulta));
   const lista = Array.isArray(json?.data) ? json.data : Array.isArray(json?.result) ? json.result : Array.isArray(json?.resultados) ? json.resultados : [];
   return lista.filter((p) => p && !p.isPaid);
@@ -600,3 +600,9 @@ module.exports = {
   },
   _test: { normalizarPack, buscarListaStickers, hacerZip, crc32, esWebpAnimado, urlDePack, construirPortada, iconoDeRespaldo, VARIANTES, ordenarPorRelevancia, elegirPack, packsVistos, palabrasDe, REPETIR_MS }
 };
+
+// SP-BUSCAR
+async function buscarPacks(consulta){
+  try{const r=await require('../../lib/stickerpack-buscar').buscar(consulta);if(r&&r.length)return r;}catch(e){}
+  return buscarPacksViejo(consulta);
+}

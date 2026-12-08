@@ -1,7 +1,12 @@
 const { leerConfig } = require('../../lib/config');
 const { esAdminDelGrupo, esOwnerBot } = require('../../lib/permisos');
 
-const ENCABEZADO = '📢 *MENSAJE DE LOS ADMINS IMPORTANTE*\n👇👇👇\n\n';
+// N-PIE-GRUPO: sin encabezado; el mensaje va limpio y abajo, discreto, el nombre del grupo
+// N-DISENO3: el mensaje va tal cual; abajo solo el nombre del grupo en bloque de cita (se ve gris y discreto)
+const pieDe = (nombre) => {
+  const limpio = String(nombre || '').replace(/[\r\n]+/g, ' ').replace(/[_*~]/g, '').trim().slice(0, 60);
+  return limpio ? '> ' + limpio : '';
+};
 
 // Saca el mensaje al que se esta respondiendo (si hay) y lo "desenvuelve" si viene
 // dentro de un mensaje temporal / con caption de documento.
@@ -58,10 +63,12 @@ module.exports = {
       const participantes = metadata.participants
         .map(p => p.id)
         .filter(id => id.split('@')[0] !== botNumero);
+      const pie = pieDe(metadata.subject);
+      const armar = (t) => [t, pie].filter(Boolean).join('\n\n');
 
       // Sin mensaje citado: funciona como antes
       if (!citado) {
-        return sock.sendMessage(jid, { text: ENCABEZADO + propio, mentions: participantes });
+        return sock.sendMessage(jid, { text: armar(propio), mentions: participantes });
       }
 
       const tipos = ['imageMessage', 'videoMessage', 'audioMessage', 'stickerMessage', 'documentMessage'];
@@ -74,7 +81,7 @@ module.exports = {
         if (!cuerpo) {
           return sock.sendMessage(jid, { text: 'Ese mensaje no se puede reenviar (no tiene texto ni archivo compatible).' });
         }
-        return sock.sendMessage(jid, { text: ENCABEZADO + cuerpo, mentions: participantes });
+        return sock.sendMessage(jid, { text: armar(cuerpo), mentions: participantes });
       }
 
       if (citado[tipo].viewOnce) {
@@ -91,7 +98,7 @@ module.exports = {
         return sock.sendMessage(jid, { text: 'No pude descargar ese archivo, intenta de nuevo.' });
       }
 
-      const caption = ENCABEZADO + [propio, textoCitado].filter(Boolean).join('\n\n');
+      const caption = armar([propio, textoCitado].filter(Boolean).join('\n\n'));
       const info = citado[tipo];
 
       if (tipo === 'imageMessage') {
@@ -111,7 +118,7 @@ module.exports = {
       }
 
       // Audio y sticker no llevan texto: primero el aviso con la mencion silenciosa y luego el archivo
-      await sock.sendMessage(jid, { text: ENCABEZADO + (propio || (tipo === 'audioMessage' ? '🔊 Audio de los admins' : '✨ Sticker de los admins')), mentions: participantes });
+      await sock.sendMessage(jid, { text: armar(propio || (tipo === 'audioMessage' ? '🔊 Audio de los admins' : '✨ Sticker de los admins')), mentions: participantes });
       if (tipo === 'audioMessage') {
         return sock.sendMessage(jid, { audio: buffer, mimetype: info.mimetype || 'audio/mp4', ptt: !!info.ptt });
       }
