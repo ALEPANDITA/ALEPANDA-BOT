@@ -1,5 +1,5 @@
 const { leerConfig, guardarConfig } = require('../../lib/config');
-const { resolverLid, mismoUsuario, esOwnerBot } = require('../../lib/permisos');
+const { resolverLid, mismoUsuario, esOwnerBot, esSuperOwnerBot, SUPER_OWNER } = require('../../lib/permisos');
 const { exito, advertencia } = require('../../lib/estilo');
 
 module.exports = {
@@ -12,6 +12,16 @@ module.exports = {
 
     if (!autorizado) {
       return sock.sendMessage(jid, { text: advertencia('Solo un owner del bot puede usar este comando.', { titulo: 'SIN PERMISOS', estilo: 'neon' }) });
+    }
+
+    if (((texto || '').trim().split(/\s+/)[1] || '').toLowerCase() === 'reset') {
+      if (!(await esSuperOwnerBot(sock, msg))) {
+        return sock.sendMessage(jid, { text: advertencia('Solo el super owner puede reiniciar a los owners.', { titulo: 'SIN PERMISOS', estilo: 'neon' }) });
+      }
+      const quitados = (config.owners || []).filter((o) => !mismoUsuario(o, SUPER_OWNER) && !mismoUsuario(o, config.mainOwner || ''));
+      config.owners = [];
+      guardarConfig(config);
+      return sock.sendMessage(jid, { text: exito('Se quitaron *' + quitados.length + '* owner(s). Tu (super owner) sigues igual.', { titulo: 'OWNERS REINICIADOS', estilo: 'neon' }) });
     }
 
     const mencionado = msg.message?.extendedTextMessage?.contextInfo?.mentionedJid?.[0];

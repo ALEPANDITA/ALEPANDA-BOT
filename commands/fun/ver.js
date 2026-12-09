@@ -74,7 +74,7 @@ module.exports = {
     if (!tipo) return responder('*❌ No es un mensaje de imagen, video o audio ViewOnce.*');
     if (!buffer || !buffer.length) {
       console.error('[ver] no se pudo recuperar:', detalles.join(' | '));
-      await responder('*❌ No se pudo descargar el contenido.* Ya no está disponible en WhatsApp o nunca llegó con su llave.');
+      await responder('*❌ No se pudo descargar el contenido.* Ya no está disponible en WhatsApp (ya no las entrega a los bots) o nunca llegó con su llave.');
       try {
         if (await esOwnerBot(sock, leerConfig(), msg)) await sock.sendMessage(jid, { text: `🔧 (owner) ${NOMBRE_TIPO[tipo]} · ${detalles.join(' | ')}`.slice(0, 600) }, { quoted: msg });
       } catch (_) { /* sin detalle */ }

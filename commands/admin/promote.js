@@ -1,11 +1,13 @@
-const { esAdminDelGrupo, esAdminDelBot } = require('../../lib/permisos');
+const { esAdminDelGrupo, esAdminDelBot, esOwnerBot } = require('../../lib/permisos');
+const { leerConfig } = require('../../lib/config');
 
 async function cambiarAdmin(sock, jid, msg, accion) {
   const remitente = msg.key.participant || msg.key.remoteJid;
   const { esAdmin, esAdminReal, esSuperOwner, participante } = await esAdminDelGrupo(sock, jid, remitente, msg);
   const esAdminBot = await esAdminDelBot(sock, jid);
+  const esOwner = esSuperOwner || await esOwnerBot(sock, leerConfig(), msg);
 
-  if (!esAdmin) {
+  if (!esAdmin && !esOwner) {
     return sock.sendMessage(jid, { text: 'Solo un admin puede usar este comando.' });
   }
   if (!esAdminBot) {
@@ -18,7 +20,7 @@ async function cambiarAdmin(sock, jid, msg, accion) {
   let esAMiMismo = false;
 
   // El super owner puede darse o quitarse el admin aunque no lo sea: .promote / .demote sin mencionar a nadie lo aplica a el mismo
-  if (!objetivo && esSuperOwner) {
+  if (!objetivo && esOwner) {
     if (!participante) {
       return sock.sendMessage(jid, { text: 'No te encuentro en este grupo, así que no puedo cambiarte el admin.' });
     }

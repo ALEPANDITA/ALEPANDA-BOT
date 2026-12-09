@@ -435,11 +435,10 @@ async function startBot() {
   });
 
   sock.ev.on('messages.upsert', async ({ messages }) => {
+    // .ver: recuerda los mensajes de "ver una vez" que llegan; si llegan vacios, pide reenvio
+    try { const vu = require('./lib/vistaunica'); for (const m of messages) if (!m.key.fromMe) { vu.diag(m); vu.recordar(m); vu.pedir(sock, m); } } catch (e) { /* no estorba al resto del bot */ }
     const msg = messages[0];
     if (!msg.message || msg.key.fromMe) return;
-
-    // .ver: recuerda (solo la referencia, no el archivo) los mensajes de "ver una vez" que llegan
-    try { const vu = require('./lib/vistaunica'); for (const m of messages) if (!m.key.fromMe) vu.recordar(m); } catch (e) { /* no estorba al resto del bot */ }
 
     const config = leerConfig();
     const jid = msg.key.remoteJid;
