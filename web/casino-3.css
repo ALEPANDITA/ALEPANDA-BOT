@@ -1,0 +1,29 @@
+/* CASINO WEB - lote 3: banco */
+.bk-tabs{display:flex;gap:6px;margin-bottom:12px;overflow-x:auto}
+.bk-tab{flex:1;white-space:nowrap;border:2px solid var(--bd);background:var(--sf);color:var(--t);border-radius:12px;padding:9px 10px;font:inherit;font-weight:700;cursor:pointer}
+.bk-tab.on{border-color:#d4af37;background:linear-gradient(135deg,#0b3d2e,#06241b);color:#f5d76e}
+.bk-tarj{border:2px solid #d4af37;border-radius:18px;padding:14px;margin-bottom:12px;color:#f4f1e6;background:radial-gradient(ellipse at 50% 0,#14664b,#0b3d2e 60%,#06241b);box-shadow:0 6px 20px rgba(0,0,0,.25)}
+.bk-tarj h3{margin:0 0 10px;font-size:16px;color:#f5d76e}
+.bk-fila2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
+.bk-caja{background:#0006;border:1px solid #d4af3766;border-radius:14px;padding:10px}
+.bk-caja small,.bk-total small,.bk-debe small{display:block;font-size:11px;opacity:.8}
+.bk-caja b{font-size:20px;color:#f5d76e}
+.bk-total{text-align:center;margin-bottom:10px}.bk-total b{font-size:30px;color:#69f0ae;text-shadow:0 0 16px #69f0ae55}
+.bk-prot{font-size:12px;margin-bottom:8px}
+.bk-barra{height:10px;border-radius:6px;background:#0007;overflow:hidden;margin-top:4px}
+.bk-barra i{display:block;height:100%;background:linear-gradient(90deg,#d4af37,#69f0ae);transition:width .8s}
+.bk-pie{display:flex;justify-content:space-between;gap:8px;font-size:13px;flex-wrap:wrap}
+.bk-nota{font-size:12px;opacity:.8;margin:8px 0 0}
+.bk-monto{display:block;margin:10px 0}.bk-monto input{width:100%;box-sizing:border-box}
+.bk-btn{width:100%;border:0;border-radius:14px;padding:12px;font:inherit;font-weight:800;font-size:15px;cursor:pointer;transition:transform .12s}
+.bk-btn:active{transform:scale(.97)}.bk-btn:disabled{opacity:.5}
+.bk-btn.verde{background:linear-gradient(180deg,#43d98a,#1e8449);color:#04210f}
+.bk-btn.oro{background:linear-gradient(180deg,#f5d76e,#c9a227);color:#2b2000}
+.bk-ofs{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:10px}
+.bk-of{border:2px solid #d4af37;border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:6px;color:#f4f1e6;background:radial-gradient(circle at 20% 0,#14664b,#0b3d2e 55%,#06241b)}
+.bk-of-m{font-size:24px;font-weight:800;color:#f5d76e}.bk-of small{opacity:.8}
+.bk-debe{text-align:center;margin-bottom:6px}.bk-debe b{font-size:30px;color:#ffb74d}
+.bk-mal{border-color:#e74c3c;box-shadow:0 0 22px rgba(231,76,60,.35)}.bk-mal .bk-debe b{color:#ff8a80}
+.bk-emb{display:flex;flex-direction:column;gap:8px}
+.bk-emb-i{display:flex;gap:10px;align-items:center}.bk-emb-i .e{font-size:34px}.bk-emb-i small{display:block;opacity:.8}
+.bk-emb-c b{color:#f5d76e}

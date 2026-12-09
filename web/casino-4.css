@@ -1,0 +1,27 @@
+/* CASINO WEB - lote 4: raspadito, cofre, plinko */
+.rs-mesa{background:radial-gradient(ellipse at 50% 0,#6b4e10,#3b2a00 60%,#1d1400)}
+.rs-boleto{background:linear-gradient(135deg,#fff3b0,#f5d76e 45%,#d4af37);border-radius:18px;padding:12px;border:3px solid #8a6d1a;box-shadow:inset 0 0 20px rgba(255,255,255,.4),0 6px 16px rgba(0,0,0,.4);margin-bottom:34px}
+.rs-tit{text-align:center;font-weight:900;letter-spacing:2px;color:#5a3d00;font-size:13px;margin-bottom:8px}
+.rs-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;max-width:280px;margin:0 auto}
+.rs-c{position:relative;aspect-ratio:1;border:0;border-radius:14px;background:#fff;cursor:pointer;overflow:hidden;padding:0;box-shadow:inset 0 0 10px rgba(0,0,0,.25)}
+.rs-s{position:absolute;inset:0;display:grid;place-items:center;font-size:44px}
+.rs-f{position:absolute;inset:0;display:grid;place-items:center;font-size:30px;background:repeating-linear-gradient(45deg,#cfd8dc,#cfd8dc 6px,#b0bec5 6px,#b0bec5 12px);transition:transform .45s,opacity .45s}
+.rs-c.abierta .rs-f{transform:translateY(-100%) rotate(8deg);opacity:0;pointer-events:none}
+.rs-c.tres{animation:rs-b .6s infinite alternate;box-shadow:0 0 0 3px #69f0ae,0 0 18px #69f0ae}@keyframes rs-b{to{transform:scale(1.08)}}
+.rs-pie{text-align:center;font-weight:800;color:#5a3d00;margin-top:8px;font-size:14px}
+.rs-botones{display:grid;gap:8px}.rs-todo{border:2px solid #d4af37;background:transparent;color:#f5d76e;border-radius:14px;padding:10px;font:inherit;font-weight:800;cursor:pointer}.rs-todo:disabled{opacity:.4}
+.rs-mesa .cz-res{bottom:auto;top:96px}
+.cf-mesa{background:radial-gradient(ellipse at 50% 0,#3d2a14,#241507 60%,#100800)}
+.cf-escena{position:relative;height:230px;display:grid;place-items:center;overflow:hidden}
+.cf-brillo{position:absolute;width:200px;height:200px;border-radius:50%;background:radial-gradient(circle,#ffe58a99,transparent 65%);opacity:0;transition:opacity .4s}
+.cf-escena.abre .cf-brillo{opacity:1}.cf-escena.grande .cf-brillo{animation:cf-p .5s infinite alternate}@keyframes cf-p{to{transform:scale(1.35)}}
+.cf-cofre{font-size:96px;position:relative;z-index:1;filter:drop-shadow(0 8px 10px #000a)}
+.cf-cofre.tiembla{animation:cf-t .18s infinite}.cf-cofre.fuerte{animation:cf-t .08s infinite}
+@keyframes cf-t{0%{transform:rotate(-5deg)}50%{transform:rotate(5deg) translateY(-3px)}100%{transform:rotate(-5deg)}}
+.cf-premio{position:absolute;z-index:2;font-size:80px;opacity:0;transform:translateY(40px) scale(.3)}
+.cf-premio.sale{opacity:1;transform:translateY(-62px) scale(1);transition:all .6s cubic-bezier(.2,1.5,.4,1)}
+.cf-escena.abre .cf-cofre{transform:translateY(40px) scale(.85)}
+.cf-mesa .cz-res{bottom:auto;top:196px}
+.pl-mesa{background:radial-gradient(ellipse at 50% 0,#3a1a7a,#1a0b3d 60%,#0a0420)}
+.pl-lienzo{display:grid;place-items:center;margin-bottom:10px;border-radius:14px;overflow:hidden}.pl-lienzo canvas{display:block}
+.pl-mesa .cz-res{bottom:auto;top:110px}

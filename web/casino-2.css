@@ -1,0 +1,38 @@
+/* CASINO WEB - lote 2 */
+.cz-slot{background:radial-gradient(ellipse at 50% 0,#4a1a7a,#2a0845 60%,#12021f);border-color:#f5d76e}
+.cz-luces{display:flex;justify-content:space-around;margin-bottom:10px}.cz-luces i{width:12px;height:12px;border-radius:50%;background:#ffca28;box-shadow:0 0 10px #ffca28;animation:cz-par 1s infinite}
+.cz-luces i:nth-child(even){animation-delay:.5s}@keyframes cz-par{50%{opacity:.25;box-shadow:none}}
+.cz-slot.premio .cz-luces i{animation-duration:.25s;background:#69f0ae;box-shadow:0 0 14px #69f0ae}
+.cz-reels{position:relative;display:flex;gap:8px;justify-content:center;padding:10px;border-radius:18px;background:#0b0415;border:3px solid #d4af37;margin-bottom:12px;box-shadow:inset 0 0 22px #000}
+.cz-reel{width:30%;max-width:110px;height:96px;overflow:hidden;border-radius:12px;background:linear-gradient(180deg,#e8e8e8,#fff 50%,#e8e8e8);box-shadow:inset 0 6px 10px rgba(0,0,0,.35),inset 0 -6px 10px rgba(0,0,0,.35)}
+.cz-tira{will-change:transform}.cz-cel{height:96px;display:grid;place-items:center;font-size:58px;line-height:1}
+.cz-slot.girando .cz-tira{filter:blur(1.2px)}
+.cz-linea{position:absolute;left:4px;right:4px;top:50%;height:2px;background:rgba(255,60,60,.55);pointer-events:none}
+.cz-slot .cz-res{bottom:auto;top:92px}
+/* moneda */
+.cz-escena{position:relative;height:270px;display:grid;place-items:center;perspective:700px;overflow:hidden;padding-top:60px}
+.cz-salto-m{width:120px;height:120px;position:relative}.cz-salto-m.salta{animation:cz-lanza 2.4s cubic-bezier(.3,.1,.3,1)}
+@keyframes cz-lanza{0%{transform:translateY(0) scale(1)}35%{transform:translateY(-80px) scale(1.35)}70%{transform:translateY(0) scale(1)}82%{transform:translateY(-22px)}100%{transform:translateY(0)}}
+.cz-moneda{position:relative;width:120px;height:120px;transform-style:preserve-3d}
+.cz-mc{position:absolute;inset:0;border-radius:50%;display:grid;place-items:center;align-content:center;font-size:54px;border:6px solid #8a6d1a;background:radial-gradient(circle at 35% 30%,#fff3b0,#f5d76e 45%,#b8860b);box-shadow:inset 0 0 14px rgba(0,0,0,.35);backface-visibility:hidden;color:#6b4e10}
+.cz-mc small{font-size:11px;font-weight:900;letter-spacing:2px;margin-top:-4px}.cz-mc.cruz{transform:rotateX(180deg)}
+.cz-sombra-m{position:absolute;bottom:14px;left:50%;width:100px;height:14px;margin-left:-50px;border-radius:50%;background:rgba(0,0,0,.4);filter:blur(4px)}
+.cz-sombra-m.salta{animation:cz-sm 2.4s cubic-bezier(.3,.1,.3,1)}@keyframes cz-sm{0%,100%{transform:scale(1)}35%{transform:scale(.4);opacity:.3}70%{transform:scale(1)}}
+/* crash */
+.cz-crash{position:relative;display:grid;place-items:center;margin-bottom:12px;border-radius:14px;overflow:hidden}.cz-crash canvas{display:block}
+.cz-mult{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);font-size:44px;font-weight:900;color:#fff;text-shadow:0 2px 12px #000;pointer-events:none}
+.cz-mult.ok{color:#69f0ae}.cz-mult.rojo{color:#ff5252}
+.cz-ficha.obj{width:auto;min-width:46px;border-radius:23px;padding:0 10px;background:#0a2d22;border-color:#f5d76e}
+.cz-crash+.cz-res{bottom:auto;top:150px}
+/* blackjack */
+.cz-bj{display:grid;gap:14px;padding:8px 0 14px;min-height:300px}
+.cz-et{font-weight:800;color:#f5d76e;margin-bottom:6px}.cz-et b{color:#fff}
+.cz-cartas{display:flex;min-height:104px;padding-left:8px}
+.cz-carta{position:relative;width:70px;height:100px;margin-left:-8px;border-radius:10px;background:#fff;color:#1c1c1c;box-shadow:0 4px 10px rgba(0,0,0,.45);font-weight:800;animation:cz-reparte .45s cubic-bezier(.2,.9,.3,1) both;animation-delay:calc(var(--i)*.12s)}
+.cz-carta.roja{color:#c62828}.cz-carta .n{position:absolute;left:6px;top:4px;font-size:15px;line-height:1.05;text-align:center}.cz-carta .n.b{left:auto;top:auto;right:6px;bottom:4px;transform:rotate(180deg)}
+.cz-carta .c{position:absolute;inset:0;display:grid;place-items:center;font-size:36px}
+.cz-carta.dorso{background:repeating-linear-gradient(45deg,#6d28d9 0 6px,#4c1d95 6px 12px);border:3px solid #fff}
+@keyframes cz-reparte{0%{transform:translate(120px,-90px) rotate(18deg) scale(.7);opacity:0}100%{transform:none;opacity:1}}
+.cz-bjbtn{display:grid;grid-template-columns:1fr 1fr;gap:10px}.cz-girar.pedir{background:linear-gradient(180deg,#9be7a8,#2e9e4f);color:#05260f;box-shadow:0 5px 0 #1b6b34,0 8px 18px rgba(0,0,0,.35)}
+.cz-girar.plantar{background:linear-gradient(180deg,#ff9e9e,#d03a3a);color:#3b0000;box-shadow:0 5px 0 #8a2020,0 8px 18px rgba(0,0,0,.35)}
+.cz-bj~.cz-res{bottom:auto;top:46%;white-space:normal;max-width:92%}

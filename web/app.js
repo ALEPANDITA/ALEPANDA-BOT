@@ -26,7 +26,7 @@ const hace = (t) => {
 };
 
 const TABS = [
-  ['inicio', '🏠', 'Inicio'], ['chat', '💬', 'Chat'], ['global', '🌐', 'Chat global'], ['comandos', '📚', 'Comandos'], ['musica', '🎵', 'Musica'],
+  ['inicio', '🏠', 'Inicio'], ['chat', '💬', 'Chat'], ['global', '🌐', 'Chat global'], ['comandos', '📚', 'Comandos'], ['musica', '🎵', 'Musica'], ['casino', '🎰', 'Casino'],
   ['juegos', '🎮', 'Juegos'], ['subbot', '🤖', 'Subbots'], ['cuenta', '👤', 'Cuenta'], ['owner', '👑', 'Owner']
 ];
 const ABAJO = ['inicio', 'chat', 'comandos', 'juegos', 'cuenta'];
@@ -58,7 +58,7 @@ document.addEventListener('click', (e) => {
 async function pintar() {
   if (!yo.numero && vista !== 'inicio' && vista !== 'comandos') { vista = 'inicio'; }
   if (vista === 'owner' && !yo.owner) vista = 'inicio';
-  const fn = { inicio: vInicio, chat: vChat, global: vGlobal, comandos: vComandos, musica: vMusica, juegos: vJuegos, subbot: vSubbot, cuenta: vCuenta, owner: vOwner }[vista];
+  const fn = { inicio: vInicio, chat: vChat, global: vGlobal, comandos: vComandos, musica: vMusica, casino: () => (window.vCasino ? window.vCasino() : marco('<div class="m">Casino no disponible.</div>')), juegos: vJuegos, subbot: vSubbot, cuenta: vCuenta, owner: vOwner }[vista];
   marco('<div class="m">Cargando…</div>');
   await fn();
   window.scrollTo(0, 0);
@@ -132,6 +132,7 @@ async function vInicio() {
   <div class="grid"><button class="tile" data-v="chat"><span class="e">💬</span><b>Chat</b><span class="m">Escribe cualquier comando</span></button>
   <button class="tile" data-v="global"><span class="e">🌐</span><b>Chat global</b><span class="m">Habla con todos los que entraron</span></button>
   <button class="tile" data-v="comandos"><span class="e">📚</span><b>Todos los comandos</b><span class="m">Por categoria, con buscador</span></button>
+  <button class="tile" data-v="casino"><span class="e">🎰</span><b>Casino</b><span class="m">Ruleta, dados, blackjack…</span></button>
   <button class="tile" data-v="musica"><span class="e">🎵</span><b>Musica</b><span class="m">Buscar y descargar</span></button>
   <button class="tile" data-v="juegos"><span class="e">🎮</span><b>Juegos</b><span class="m">Arcade y premios</span></button>
   <button class="tile" data-v="subbot"><span class="e">🤖</span><b>Mi subbot</b><span class="m">Conecta tu numero</span></button>${yo.owner ? '<button class="tile" data-v="owner"><span class="e">👑</span><b>Panel owner</b><span class="m">Sesiones y control</span></button>' : ''}</div>`);
@@ -223,7 +224,7 @@ async function vJuegos() {
   <div class="grid"><button class="tile" data-cmd="arcade"><span class="e">🕹️</span><b>Lista de juegos</b><span class="m">Todo el arcade</span></button>
   <button class="tile" data-cmd="flappy"><span class="e">🦊</span><b>Flappy Fox</b><span class="m">Esquiva los tubos</span></button>
   <button class="tile" data-cmd="arcade top"><span class="e">🏆</span><b>Ranking</b><span class="m">Los mejores</span></button>
-  <button class="tile" data-cmd="casino"><span class="e">🎰</span><b>Casino</b><span class="m">Prueba tu suerte</span></button></div>
+  <button class="tile" data-v="casino"><span class="e">🎰</span><b>Casino</b><span class="m">Ruleta, dados y más, animado</span></button></div>
   <div class="card" style="margin-top:14px"><h3>Cobrar codigo del juego</h3><div class="fila"><input id="c" placeholder="Ej: FOX-1234"><button class="btn p" id="rc">Reclamar</button></div></div>`);
   $('#rc').onclick = () => { const c = $('#c').value.trim(); if (c) { pendiente = 'reclamar ' + c; ir('chat'); } };
 }
