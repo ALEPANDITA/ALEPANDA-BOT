@@ -791,6 +791,14 @@ async function startBot() {
       }
     } catch (err) { console.error('[3raya]', err); }
 
+    // El Impostor: "yo", "iniciar", las pistas, los votos y el ultimo intento se escriben sin prefijo (solo actua si hay una partida en el grupo)
+    try {
+      if (texto && esGrupo && !texto.startsWith(prefix)) {
+        const impostor = comandos.get('impostor');
+        if (impostor && impostor.manejarMensaje && await impostor.manejarMensaje(sock, jid, msg, texto)) return;
+      }
+    } catch (err) { console.error('[impostor]', err); }
+
     // Responder a un mensaje de Simi/Panda/Simon/Cupido sin escribir el comando
     try {
       if (texto && !texto.startsWith(prefix) && require('./lib/iaRespuestas').manejarRespuestaCitada({ sock, jid, msg, texto })) return;

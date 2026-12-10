@@ -319,6 +319,9 @@ async function manejarMensaje(sock, msg) {
         } else if (jid.endsWith('@g.us')) {
           const tresRaya = comandos.get('3raya');
           if (tresRaya && tresRaya.manejarNumeroSuelto) await tresRaya.manejarNumeroSuelto(sock, jid, msg, texto);
+          // El Impostor: "yo", "iniciar", pistas, votos y ultimo intento (sin prefijo; solo actua si hay partida en el grupo)
+          const impostor = comandos.get('impostor');
+          if (impostor && impostor.manejarMensaje) await impostor.manejarMensaje(sock, jid, msg, texto);
         }
       } catch (err) { console.error(`[subbot ${SUBBOT_ID}] Error leyendo respuesta de juego:`, err); }
       return;
