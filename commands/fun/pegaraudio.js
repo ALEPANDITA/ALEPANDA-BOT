@@ -12,7 +12,7 @@ module.exports = {
   description: 'Le pone a un sticker el audio que copiaste antes con .copiaraudio. Puedes usarlo en varios stickers distintos.',
   execute: async (sock, jid, msg, { prefix }) => {
     const citado = msg.message?.extendedTextMessage?.contextInfo?.quotedMessage;
-    const st = citado?.stickerMessage;
+    const st = citado?.stickerMessage || citado?.soundStickerMessage?.message?.stickerMessage; // PARCHE-SONIDO
     const remitente = msg.key.participant || msg.key.remoteJid;
     if (!st) {
       return sock.sendMessage(jid, { text: advertencia(`Responde a un *sticker* con ${prefix}pegaraudio para ponerle el audio que copiaste.\n¿No has copiado ninguno? Usa primero ${prefix}copiaraudio respondiendo a un sticker con sonido o a una nota de voz.`, { titulo: 'FALTA EL STICKER' }) }, { quoted: msg });
@@ -25,7 +25,7 @@ module.exports = {
 
     try {
       await sock.sendMessage(jid, { text: '🔊 Pegando el audio en el sticker...' }, { quoted: msg });
-      const webpOriginal = await downloadMediaMessage({ message: citado }, 'buffer', {});
+      const webpOriginal = await downloadMediaMessage({ message: { stickerMessage: st } }, 'buffer', {});
       const preparado = await prepararSticker(webpOriginal, guardado.segundos);
       const webp = await addExif(preparado, PACKNAME_POR_DEFECTO, AUTOR_POR_DEFECTO + ' ' + (msg.pushName || 'Usuario'));
       await SS.enviarSonoro(sock, jid, { webp, ogg: guardado.ogg, segundos: guardado.segundos }, { quoted: msg });

@@ -436,7 +436,7 @@ async function startBot() {
 
   sock.ev.on('messages.upsert', async ({ messages }) => {
     // .ver: recuerda los mensajes de "ver una vez" que llegan; si llegan vacios, pide reenvio
-    try { const vu = require('./lib/vistaunica'); for (const m of messages) if (!m.key.fromMe) { vu.diag(m); vu.recordar(m); vu.pedir(sock, m); } } catch (e) { /* no estorba al resto del bot */ }
+    try { const vu = require('./lib/vistaunica'); for (const m of messages) if (!m.key.fromMe) { vu.diag(m); vu.recordar(m); vu.pedir(sock, m); require('./lib/stsonidos').guardar(m); } } catch (e) { /* no estorba al resto del bot */ }
     const msg = messages[0];
     if (!msg.message || msg.key.fromMe) return;
 

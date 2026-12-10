@@ -18,7 +18,9 @@ module.exports = {
   description: 'Copia el audio de un sticker con sonido o de una nota de voz, para despues ponerselo a otro sticker con .pegaraudio.',
   execute: async (sock, jid, msg, { prefix }) => {
     const citado = msg.message?.extendedTextMessage?.contextInfo?.quotedMessage;
-    const stAudio = citado?.stickerMessage?.audioMessage;
+    const sonoro = citado?.soundStickerMessage?.message; // PARCHE-SONIDO: sticker con sonido envuelto
+    let stAudio = citado?.stickerMessage?.audioMessage || sonoro?.stickerMessage?.audioMessage || sonoro?.audioMessage;
+    if (!stAudio) stAudio = require('../../lib/stsonidos').buscar(msg.message?.extendedTextMessage?.contextInfo?.stanzaId, jid);
     const audioMsg = citado?.audioMessage || msg.message?.audioMessage;
     const remitente = msg.key.participant || msg.key.remoteJid;
     if (!stAudio && !audioMsg) {
@@ -35,7 +37,7 @@ module.exports = {
       if (stAudio) {
         const buf = await downloadMediaMessage({ message: { audioMessage: stAudio } }, 'buffer', {});
         const info = SS.leerOggOpus(buf);
-        if (info) { ogg = buf; segundos = Math.max(1, Math.ceil(info.duracionMs / 1000)); }
+        if (false && info) { ogg = buf; segundos = Math.max(1, Math.ceil(info.duracionMs / 1000)); }
       }
       if (!ogg) {
         const buf = await downloadMediaMessage({ message: { audioMessage: audioMsg || stAudio } }, 'buffer', {});
