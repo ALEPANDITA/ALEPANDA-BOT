@@ -73,8 +73,9 @@ module.exports = {
       cumple = formatearCumple(usuario.cumple) + (edad !== null ? ` (${edad} años)` : '');
     }
 
+    const mostrarPareja = !!(usuario.pareja && !usuario.perfilOcultarPareja); // PARCHE-PERFIL2: se puede ocultar por perfil
     let boda = null;
-    if (usuario.pareja) {
+    if (mostrarPareja) {
       const abierto = [...(usuario.historialMatrimonial || [])].reverse().find((h) => !h.fin);
       if (abierto && abierto.inicio) {
         boda = {
@@ -117,7 +118,7 @@ module.exports = {
       }
       // PARCHE-CASADOS: foto de la pareja (la que elegiste para ella, su foto de perfil o la de WhatsApp)
       let casados = null;
-      if (usuario.perfilCasados && usuario.pareja) {
+      if (usuario.perfilCasados && mostrarPareja) {
         const perfilP = getUsuario(db, usuario.pareja);
         const leerFoto = (archivo) => { try { if (!archivo) return null; const rf = require('path').join(__dirname, '..', '..', 'database', 'perfil-fotos', archivo); return require('fs').existsSync(rf) ? require('fs').readFileSync(rf) : null; } catch (_) { return null; } };
         const fotoPareja = leerFoto(usuario.perfilFotoPareja) || leerFoto(perfilP.perfilFoto) || await descargarAvatar(sock, usuario.pareja);
@@ -145,8 +146,8 @@ module.exports = {
         saldo: usuario.saldo || 0,
         banco: usuario.banco || 0,
         warns: usuario.warns || 0,
-        pareja: usuario.pareja ? nombreDe(usuario.pareja) : null,
-        boda,
+        pareja: mostrarPareja ? nombreDe(usuario.pareja) : null,
+        boda: mostrarPareja ? boda : null,
         hijos: hijos.map(nombreDe),
         padres: padres.map(nombreDe)
       });
@@ -163,11 +164,11 @@ module.exports = {
     if (genero) extras += `🚻 Genero: ${genero}\n`;
     if (cumple) extras += `🎂 Cumpleaños: ${cumple}\n`;
     let familia = '';
-    if (usuario.pareja) {
+    if (mostrarPareja) {
       menciones.push(usuario.pareja);
       familia += `💍 Casado/a con: ${tag(usuario.pareja)}\n`;
       familia += boda ? `📅 Se casaron el ${boda.fecha}\n💞 Llevan *${boda.dias} día${boda.dias === 1 ? '' : 's'}* de casados\n` : '📅 _Fecha de la boda no registrada_\n';
-    } else familia += '💍 Estado: Soltero/a\n';
+    } else if (!usuario.pareja) familia += '💍 Estado: Soltero/a\n';
     if (hijos.length) { menciones.push(...hijos); familia += `👶 Hijos (${hijos.length}): ${hijos.map(tag).join(', ')}\n`; }
     if (padres.length) { menciones.push(...padres); familia += `👪 Padres: ${padres.map(tag).join(' y ')}\n`; }
     await sock.sendMessage(jid, {

@@ -143,6 +143,16 @@ module.exports = {
         guardarDB(db);
         return responder('💞 Tarjeta de casados desactivada. Tu perfil vuelve al tamaño normal.');
       }
+      if (sub === 'ocultar' || sub === 'esconder' || sub === 'hide') {
+        usuario.perfilOcultarPareja = true;
+        guardarDB(db);
+        return responder('🙈 Listo: en ' + (usuario.__perfil === 2 ? 'este perfil (2)' : 'tu perfil') + ' ya no se muestra con quién estás casado/a ni la fecha de boda. Tu pareja real no cambia, solo se oculta en la tarjeta.\nPara volver a mostrarlo: ' + prefix + 'editarperfil casados mostrar');
+      }
+      if (sub === 'mostrar' || sub === 'unhide' || sub === 'ver') {
+        usuario.perfilOcultarPareja = false;
+        guardarDB(db);
+        return responder('👀 Tu matrimonio vuelve a mostrarse en ' + (usuario.__perfil === 2 ? 'este perfil (2)' : 'tu perfil') + '.');
+      }
       if (sub === 'foto' || sub === 'imagen') {
         if (quitar.test(resto)) {
           try { if (usuario.perfilFotoPareja) fs.unlinkSync(path.join(CARPETA_FOTOS, usuario.perfilFotoPareja)); } catch (_) {}
@@ -174,9 +184,12 @@ module.exports = {
         '💞 *TARJETA DE CASADOS*\n\n' +
         '• ' + prefix + 'editarperfil casados add\n   _Tu perfil se hace más ancho y sale tu foto junto a la de tu pareja_\n' +
         '• ' + prefix + 'editarperfil casados foto\n   _Envía o responde a una imagen: la foto de tu pareja en tu tarjeta (la suya no cambia). "quitar" vuelve a su foto de perfil_\n' +
-        '• ' + prefix + 'editarperfil casados quitar\n   _Vuelve a la tarjeta normal_\n\n' +
+        '• ' + prefix + 'editarperfil casados quitar\n   _Vuelve a la tarjeta normal_\n' +
+        '• ' + prefix + 'editarperfil casados ocultar\n   _No muestra con quién estás casado/a en este perfil (tu pareja real no cambia)_\n' +
+        '• ' + prefix + 'editarperfil casados mostrar\n   _Vuelve a mostrarlo en este perfil_\n\n' +
         'Tu foto la cambias con ' + prefix + 'editarperfil foto.\n' +
-        'Ahora: ' + (usuario.perfilCasados ? '*activada*' : '*desactivada*') + (usuario.pareja ? '' : ' (todavía no estás casado/a)')
+        'Tarjeta ancha: ' + (usuario.perfilCasados ? '*activada*' : '*desactivada*') + (usuario.pareja ? '' : ' (todavía no estás casado/a)') + '\n' +
+        'Se muestra en este perfil: ' + (usuario.perfilOcultarPareja ? '*no* 🙈' : '*sí* 👀')
       );
     }
     if (opcion === 'fototam' || opcion === 'tamfoto' || opcion === 'tamanofoto') {
