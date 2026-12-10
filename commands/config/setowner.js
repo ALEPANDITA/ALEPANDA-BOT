@@ -45,6 +45,8 @@ module.exports = {
     }
 
     config.owners.push(objetivo);
+    // PARCHE-OWNERS: guarda su numero real para mostrarlo en .owners (aunque se agregue por @lid)
+    try { const pn = await require('../../lib/ownersnum').numeroReal(sock, objetivo, jid, config); if (pn) { config.numeros = config.numeros || {}; config.numeros[objetivo] = pn; } } catch (_) { /* se resuelve despues */ }
     guardarConfig(config);
 
     const numeroLimpio = objetivo.split('@')[0];

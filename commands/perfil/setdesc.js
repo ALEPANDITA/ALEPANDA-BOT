@@ -14,7 +14,7 @@ module.exports = {
     const nueva = texto.trim().split(/\s+/).slice(1).join(' ').trim();
 
     const db = leerDB();
-    const usuario = getUsuario(db, remitente);
+    const usuario = require('../../lib/perfiles2').paraEditar(getUsuario(db, remitente), jid); // PARCHE-PERFIL2
 
     if (!nueva) {
       if (!usuario.descripcion) {

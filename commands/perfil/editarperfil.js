@@ -32,8 +32,8 @@ module.exports = {
     const opcion = (partes[0] || '').toLowerCase();
     const valor = partes.slice(1).join(' ').trim();
     const db = leerDB();
-    const usuario = getUsuario(db, remitente);
-    const responder = (t) => sock.sendMessage(jid, { text: t }, { quoted: msg });
+    const usuario = require('../../lib/perfiles2').paraEditar(getUsuario(db, remitente), jid); // PARCHE-PERFIL2: en un grupo con el perfil 2 fijado, editas el perfil 2
+    const responder = (t) => sock.sendMessage(jid, { text: (usuario.__perfil === 2 ? '🪪 _Perfil 2_\n' : '') + t }, { quoted: msg });
     const quitar = /^(quitar|borrar|reset|restaurar)$/i;
 
     if (opcion === 'tema' || opcion === 'color') {
@@ -105,7 +105,7 @@ module.exports = {
         imgB.scaleToFit(1400, 1400).quality(85);
         const salidaB = await imgB.getBufferAsync(Jimp.MIME_JPEG);
         fs.mkdirSync(CARPETA_FOTOS, { recursive: true });
-        const archivoB = 'banner-' + num(remitente) + '.jpg';
+        const archivoB = 'banner-' + num(remitente) + (usuario.__perfil === 2 ? '-p2' : '') + '.jpg';
         fs.writeFileSync(path.join(CARPETA_FOTOS, archivoB), salidaB);
         usuario.perfilBanner = archivoB;
         guardarDB(db);
@@ -160,7 +160,7 @@ module.exports = {
           imgP.cover(512, 512).quality(88);
           const salidaP = await imgP.getBufferAsync(Jimp.MIME_JPEG);
           fs.mkdirSync(CARPETA_FOTOS, { recursive: true });
-          const archivoP = 'pareja-' + num(remitente) + '.jpg';
+          const archivoP = 'pareja-' + num(remitente) + (usuario.__perfil === 2 ? '-p2' : '') + '.jpg';
           fs.writeFileSync(path.join(CARPETA_FOTOS, archivoP), salidaP);
           usuario.perfilFotoPareja = archivoP;
           guardarDB(db);
@@ -208,7 +208,7 @@ module.exports = {
         img.cover(512, 512).quality(88);
         const salida = await img.getBufferAsync(Jimp.MIME_JPEG);
         fs.mkdirSync(CARPETA_FOTOS, { recursive: true });
-        const archivo = num(remitente) + '.jpg';
+        const archivo = num(remitente) + (usuario.__perfil === 2 ? '-p2' : '') + '.jpg';
         fs.writeFileSync(path.join(CARPETA_FOTOS, archivo), salida);
         usuario.perfilFoto = archivo;
         guardarDB(db);

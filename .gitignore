@@ -109,3 +109,5 @@ auth_info/
 *.antes
 node_modules/
 commands/nsfw/boobs_cache/
+database/hogar-fotos/
+database/antidelete.json

@@ -8,7 +8,7 @@
 // admin NO se le hace nada (no se le podria devolver el admin). Si por privacidad WhatsApp no deja volver a meter a alguien,
 // el bot te manda el link del grupo a tu privado para que se lo pases.
 const { leerConfig } = require('../../lib/config');
-const { esOwnerBot, esAdminDelBot } = require('../../lib/permisos');
+const { esOwnerBot, esAdminDelBot, coincideConAlguno, SUPER_OWNER } = require('../../lib/permisos'); // PARCHE-OWNERS
 
 const REGEX_LINK = /chat\.whatsapp\.com\/([A-Za-z0-9]{10,})/;
 const ESPERA_MS = 2500;
@@ -57,7 +57,9 @@ module.exports = {
       if (!miembro) return responder(esOtro ? 'Esa persona no esta en el grupo.' : 'No te encontre como miembro de ese grupo.');
       if (idsDelBot.some((b) => [miembro.id, miembro.lid].some((x) => mismoNumero(x, b)))) return responder('No me puedo sacar a mi mismo.');
       if (miembro.admin === 'superadmin') return responder(esOtro ? 'Esa persona es la creadora del grupo y WhatsApp no deja sacarla.' : 'Eres el creador de ese grupo y WhatsApp no deja sacar al creador, asi que ahi no se puede.');
-      if (esOtro && miembro.admin === 'admin') return responder('Esa persona es admin del grupo. No la saco porque despues no le puedo devolver el admin.');
+      // PARCHE-OWNERS: a un owner SI se le puede sacar aunque sea admin (se le devuelve el admin al volver)
+      const objetivoEsOwner = esOtro && await coincideConAlguno(sock, [miembro.id, miembro.lid, miembro.phoneNumber].filter(Boolean), [...(config.owners || []), SUPER_OWNER]);
+      if (esOtro && miembro.admin === 'admin' && !objetivoEsOwner) return responder('Esa persona es admin del grupo. No la saco porque despues no le puedo devolver el admin.');
 
       // Su numero real: hace falta para volver a meterla. Si no se sabe, NO se saca (para no dejarla fuera)
       let numeroReal = null;
@@ -71,7 +73,7 @@ module.exports = {
 
       const privado = `${numeroReal}@s.whatsapp.net`;                       // de quien se saca
       const tuPrivado = mios.find((m) => m.endsWith('@s.whatsapp.net')) || (esOtro ? null : privado); // tu chat privado (para avisarte)
-      const eraAdmin = !esOtro && miembro.admin === 'admin';                // solo a ti se te devuelve el admin
+      const eraAdmin = (!esOtro || objetivoEsOwner) && miembro.admin === 'admin'; // se devuelve el admin a ti y a los owners
 
       // Borra tu comando para que no se vea (el bot ya es admin, asi que puede)
       if (!link && enGrupo) { try { await sock.sendMessage(jid, { delete: msg.key }); } catch (_) { /* se queda */ } }
@@ -84,18 +86,30 @@ module.exports = {
 
       // 2) Volver a meter (si no deja por su privacidad, el link va a TU privado para que se lo pases)
       let entro = false;
-      try {
-        const agregar = await sock.groupParticipantsUpdate(destino, [privado], 'add');
-        const estado = String(agregar && agregar[0] && agregar[0].status);
+      // PARCHE-SALIRV2-LOG: reintenta si WhatsApp tarda y deja en el log el CODIGO real de por que no dejo meterla
+      for (let intento = 1; intento <= 3 && !entro; intento++) {
+        let estado = 'error';
+        try {
+          const agregar = await sock.groupParticipantsUpdate(destino, [privado], 'add');
+          estado = String(agregar && agregar[0] && agregar[0].status);
+        } catch (e) { estado = 'error: ' + e.message; }
         entro = estado === '200' || estado === '409';
-      } catch (e) { console.error('[salirv2] no pude volver a meterla:', e.message); }
+        console.log('[salirv2] volver a meter ' + privado + ' intento ' + intento + ' -> codigo ' + estado + (entro ? ' (ok)' : ''));
+        if (!entro && estado === '403') break; // 403 = su privacidad: reintentar no sirve
+        if (!entro && intento < 3) await espera(3000);
+      }
       if (!entro) {
         try {
           const codigo = await sock.groupInviteCode(destino);
           const aviso = esOtro
             ? `Saque a esa persona, pero WhatsApp no me dejo volver a meterla directo (su privacidad). Pasale este link:\nhttps://chat.whatsapp.com/${codigo}`
             : `Te saque, pero WhatsApp no me dejo meterte directo (tu privacidad). Entra con este link:\nhttps://chat.whatsapp.com/${codigo}`;
-          if (tuPrivado) await sock.sendMessage(tuPrivado, { text: aviso });
+          if (esOtro) {
+            // PARCHE-OWNERS: el link se lo manda el bot DIRECTO a la persona (ya no tienes que pasarselo tu)
+            let enviado = false;
+            try { await sock.sendMessage(privado, { text: `Te saque del grupo y WhatsApp no me dejo volver a meterte directo (tu privacidad). Entra con este link:\nhttps://chat.whatsapp.com/${codigo}` }); enviado = true; } catch (e) { console.error('[salirv2] no pude mandarle el link:', e.message); }
+            await responder(enviado ? '📨 Salio, pero por su privacidad no pude meterla directo. Ya le mande el link a su privado para que entre.' : aviso);
+          } else if (tuPrivado) await sock.sendMessage(tuPrivado, { text: aviso });
           else await responder('Saque a la persona pero no pude volver a meterla directo (su privacidad). Usa el link del grupo para que entre.');
         } catch (e) { console.error('[salirv2] no pude mandar el link:', e.message); }
         return;

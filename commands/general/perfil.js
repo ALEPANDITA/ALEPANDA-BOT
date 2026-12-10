@@ -51,14 +51,16 @@ module.exports = {
   name: 'perfil',
   category: 'perfil',
   description: 'Muestra tu perfil o el de alguien mencionado en una tarjeta (boda, hijos y mas). Personalizalo con .editarperfil',
-  execute: async (sock, jid, msg) => {
+  execute: async (sock, jid, msg, { texto, prefix } = {}) => {
+    // PARCHE-PERFIL2: ".perfil fijar 1|2" elige que perfil se ve en este grupo
+    { const sub = String(texto || '').trim().split(/\s+/).slice(1); if (/^(fijar|fijo|pin)$/i.test(sub[0] || '')) return require('../../lib/perfiles2').comandoFijar(sock, jid, msg, sub[1], prefix || '.'); }
     const mencionado = msg.message?.extendedTextMessage?.contextInfo?.mentionedJid?.[0];
     const citado = msg.message?.extendedTextMessage?.contextInfo?.participant;
     const remitente = msg.key.participant || msg.key.remoteJid;
     const objetivo = mencionado || citado || remitente;
 
     const db = leerDB();
-    const usuario = getUsuario(db, objetivo);
+    const usuario = require('../../lib/perfiles2').paraMostrar(getUsuario(db, objetivo), jid); // PARCHE-PERFIL2
     // Nombre de cada persona de la tarjeta: se llena mas abajo ("nombres"). Sin nombre se muestra su numero real, nunca el @lid.
     const nombres = new Map();
     const nombreDe = (id) => nombres.get(id) || nombreConocido(db, id) || (String(id).endsWith('@s.whatsapp.net') ? '+' + num(id) : 'Usuario');

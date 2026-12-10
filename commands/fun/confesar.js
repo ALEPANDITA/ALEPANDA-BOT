@@ -1,6 +1,7 @@
 const { downloadMediaMessage, generateWAMessageFromContent } = require('@whiskeysockets/baileys');
 const { caja, exito, advertencia, error: cajaError } = require('../../lib/estilo');
 const { guardarConfesion } = require('../../lib/confesiones');
+const { negrita } = require('../../lib/texto-estilizado');
 
 function extraerCodigoInvitacion(texto) {
   const match = texto.match(/chat\.whatsapp\.com\/([a-zA-Z0-9]+)/i);
@@ -99,11 +100,10 @@ module.exports = {
         lineas.push('', `⚠️ (la persona etiquetada ya no esta en el grupo)`);
       }
 
-      const textoConfesion = caja(lineas, {
-        titulo: '💌 CONFESION ANONIMA 💌',
-        pie: 'Nadie sabe quien la mando... o si? 👀',
-        estilo: 'kawaii'
-      });
+      const partesConfesion = ['— 💌 ' + negrita('CONFESIÓN ANÓNIMA') + ' —'];
+      if (lineas.length) partesConfesion.push('', ...lineas);
+      partesConfesion.push('', '— 🤫 ' + negrita('Enviada de forma anónima') + ' —');
+      const textoConfesion = partesConfesion.join('\n');
 
       const mentions = todos
         ? metadata.participants.map(p => p.id)
