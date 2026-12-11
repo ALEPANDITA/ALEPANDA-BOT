@@ -1,4 +1,4 @@
-const { caja, advertencia } = require('../../lib/estilo');
+const { caja, advertencia } = require('../../lib/impostor-minimal'); // PARCHE-IMPOSTOR-MINIMAL
 const { esAdminDelGrupo, esOwnerBot } = require('../../lib/permisos');
 const { leerConfig } = require('../../lib/config');
 const motor = require('../../lib/impostor-motor');

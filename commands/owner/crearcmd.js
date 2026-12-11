@@ -22,6 +22,8 @@ module.exports = {
     }
 
     const argumentos = texto.trim().split(/\s+/).slice(1).join(' ').trim();
+    const rLote = await require('../../lib/crearcmd-lote').editar({ sock, jid, msg, comandos, prefix, argumentos });
+    if (rLote !== false) return rLote;
 
     // Un archivo .js (comando de otro bot, adjunto o citado): se explica el plan de adaptacion y con un "si" se instala
     const archivoJs = await crearcmdJs.extraerJs(msg, argumentos);

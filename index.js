@@ -771,6 +771,10 @@ async function startBot() {
       if (texto && !texto.startsWith(prefix) && await require('./lib/cmdmaint-plan').manejarRespuesta({ sock, jid, msg, texto, comandos, prefix })) return;
     } catch (e) { console.error('[cmdmaint-plan]', e); }
 
+    try {
+      if (texto && !texto.startsWith(prefix) && await require('./lib/hackeo').manejarRespuesta({ sock, jid, msg, texto })) return;
+    } catch (e) { console.error('[hackeo]', e); }
+
     const { obtenerJuego, terminarJuego } = require('./lib/juegos');
     const juegoActivo = obtenerJuego(jid);
     if (juegoActivo && texto && !texto.startsWith(prefix)) {

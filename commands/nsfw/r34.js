@@ -5,68 +5,80 @@ module.exports = {
   name: 'r34',
   aliases: ['rule34'],
   category: 'nsfw',
-  description: 'Busca imágenes anime en Rule34 con filtros de seguridad. Uso: .r34 <tags>',
+  description: 'Busca imágenes en Rule34 o Gelbooru. Uso: .r34 <tags>',
   execute: async (sock, jid, msg, { texto, prefix }) => {
     const input = texto.trim().split(/\s+/).slice(1).join(' ').trim();
     
     // Lista de etiquetas prohibidas para proteger el contenido
     const blacklist = ['-loli', '-shota', '-toddler', '-baby', '-child', '-young', '-underage', '-cub'];
-    
-    // Si el usuario da etiquetas las usamos, si no usamos '1girl' por defecto
     const userTags = input ? input.split(/\s+/).join(' ') : '1girl';
     const finalTags = `${userTags} ${blacklist.join(' ')}`;
 
-    // Intentar obtener las credenciales si fueron guardadas por el owner
-    let authParams = '';
-    try {
-      const apiKey = getApiKey('rule34');
-      if (apiKey) {
-        if (apiKey.includes(':')) {
-          const [userId, key] = apiKey.split(':');
-          authParams = `&user_id=${encodeURIComponent(userId.trim())}&api_key=${encodeURIComponent(key.trim())}`;
-        } else {
-          authParams = `&api_key=${encodeURIComponent(apiKey.trim())}`;
-        }
+    // Intentar leer la API key configurada por el owner para rule34
+    const apiKeyRaw = getApiKey('rule34');
+    let apiUrl = '';
+    let isGelbooru = false;
+
+    if (apiKeyRaw) {
+      // Formato esperado: user_id:api_key o solo api_key dependiendo de cómo lo guarde el owner
+      const parts = apiKeyRaw.split(':');
+      const userId = parts.length > 1 ? parts[0] : '';
+      const apiKey = parts.length > 1 ? parts[1] : parts[0];
+      
+      apiUrl = `https://api.rule34.xxx/index.php?page=dapi&s=post&q=index&json=1&limit=50&tags=${encodeURIComponent(finalTags)}`;
+      if (userId && apiKey) {
+        apiUrl += `&user_id=${userId}&api_key=${apiKey}`;
       }
-    } catch (e) {
-      // Si la función getApiKey no existe o falla, se ignora
+    } else {
+      // Si no hay API key para rule34, usamos Gelbooru directamente como respaldo público y estable
+      isGelbooru = true;
+      apiUrl = `https://gelbooru.com/index.php?page=dapi&s=post&q=index&json=1&limit=50&tags=${encodeURIComponent(finalTags)}`;
     }
 
-    const apiUrl = `https://api.rule34.xxx/index.php?page=dapi&s=post&q=index&json=1&limit=20&tags=${encodeURIComponent(finalTags)}${authParams}`;
-
     try {
-      const response = await fetch(apiUrl, {
+      let response = await fetch(apiUrl, {
         headers: {
-          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/110.0.0.0 Safari/537.36'
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/115.0.0.0 Safari/537.36'
         }
       });
 
-      const bodyText = await response.text();
-
-      // Verificar si la API devuelve error de autenticación
-      if (bodyText.includes('Missing authentication')) {
-        return sock.sendMessage(jid, {
-          text: cajaError('La API de Rule34 requiere autenticación (user_id y api_key). Registra tu API key en el bot usando .setapikey rule34 user_id:api_key')
-        });
-      }
-
+      let bodyText = await response.text();
       let data;
       try {
         data = JSON.parse(bodyText);
       } catch (parseErr) {
-        return sock.sendMessage(jid, {
-          text: cajaError('La API no devolvió una respuesta JSON válida.')
-        });
+        data = null;
       }
 
-      if (!Array.isArray(data) || data.length === 0) {
+      // Si falló rule34 por autenticación o error, intentamos respaldo con Gelbooru automáticamente
+      if ((!data || (Array.isArray(data) && data.length === 0) || data.success === false) && !isGelbooru) {
+        apiUrl = `https://gelbooru.com/index.php?page=dapi&s=post&q=index&json=1&limit=50&tags=${encodeURIComponent(finalTags)}`;
+        response = await fetch(apiUrl, {
+          headers: {
+            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/115.0.0.0 Safari/537.36'
+          }
+        });
+        bodyText = await response.text();
+        try {
+          data = JSON.parse(bodyText);
+        } catch (e) {
+          data = [];
+        }
+      }
+
+      const posts = Array.isArray(data) ? data : (data && data.post ? data.post : []);
+
+      if (!Array.isArray(posts) || posts.length === 0) {
         return sock.sendMessage(jid, {
           text: advertencia(`No se encontraron resultados para: "${userTags}"`, { titulo: 'SIN RESULTADOS' })
         });
       }
 
-      // Filtrar publicaciones que contengan file_url válido
-      const validPosts = data.filter(p => p && typeof p.file_url === 'string' && p.file_url.trim().length > 0);
+      const validPosts = posts.filter(p => {
+        const fileUrl = p && (p.file_url || p.sample_url);
+        if (!fileUrl || typeof fileUrl !== 'string') return false;
+        return !fileUrl.endsWith('.zip') && !fileUrl.endsWith('.swf');
+      });
 
       if (validPosts.length === 0) {
         return sock.sendMessage(jid, {
@@ -74,9 +86,8 @@ module.exports = {
         });
       }
 
-      // Elegir una publicación aleatoria
       const randomPost = validPosts[Math.floor(Math.random() * validPosts.length)];
-      const fileUrl = randomPost.file_url;
+      const fileUrl = randomPost.file_url || randomPost.sample_url;
       const isVideo = fileUrl.endsWith('.mp4') || fileUrl.endsWith('.webm');
 
       const caption = `🔥 *Rule34 Search*\n📌 *Tags:* ${userTags}\n🆔 *ID:* ${randomPost.id || 'Desconocido'}`;
@@ -96,7 +107,7 @@ module.exports = {
     } catch (err) {
       console.error('Error en comando r34:', err);
       await sock.sendMessage(jid, {
-        text: cajaError('Ocurrió un error al conectar con Rule34: ' + err.message)
+        text: cajaError('Ocurrió un error al conectar con el servidor: ' + err.message)
       });
     }
   }

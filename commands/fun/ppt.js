@@ -2,6 +2,37 @@ const { iniciarJuego, obtenerJuego, terminarJuego } = require('../../lib/juegos'
 const { caja, porCategoria } = require('../../lib/estilo');
 const { OPCIONES, registrarJugadaPPT, jugadorDelMensaje } = require('../../lib/ppt');
 const { mismoNumero, idsDeRemitente } = require('../../lib/identidad');
+// PARCHE-PPT-SECRETO
+const { entregarSecreto } = require('../../lib/ghostsend');
+
+const mezclarPPT = (a) => { const r = [...a]; for (let i = r.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [r[i], r[j]] = [r[j], r[i]]; } return r; };
+
+async function idsParaEntrega(sock, base) {
+  const ids = new Set(base.filter(Boolean));
+  try {
+    const lm = sock.signalRepository && sock.signalRepository.lidMapping;
+    for (const id of [...ids]) if (lm && String(id).endsWith('@s.whatsapp.net')) { const l = await lm.getLIDForPN(id); if (l) ids.add(l); }
+  } catch (_) { /* con lo que haya */ }
+  return [...ids];
+}
+
+// Manda a cada jugador su tarjeta secreta con las opciones en orden distinto. Devuelve { jid: [opciones en orden] } o null si algo falla.
+async function repartirSecretoPPT(sock, jid, msg, j1, j2) {
+  let modo;
+  try { modo = (await sock.groupMetadata(jid)).addressingMode; } catch (_) { /* sin modo */ }
+  const claves = Object.keys(OPCIONES);
+  const orden = {};
+  for (const [j, base] of [[j1, [j1, ...idsDeRemitente(msg)]], [j2, [j2]]]) {
+    let o = mezclarPPT(claves);
+    for (let i = 0; i < 20 && orden[j1] && j === j2 && o.join() === orden[j1].join(); i++) o = mezclarPPT(claves);
+    const tarjeta = ['*🥊 Tu jugada (solo tú ves esto)*', ...o.map((k, i) => (i + 1) + '. ' + OPCIONES[k].emoji + ' ' + OPCIONES[k].nombre), '', 'Responde en el grupo con 1, 2 o 3'].join('\n');
+    const r = await entregarSecreto(sock, jid, await idsParaEntrega(sock, base), tarjeta, { addressingMode: modo });
+    if (r.via !== 'ghost') return null;
+    orden[j] = o;
+    await new Promise((res) => setTimeout(res, 500));
+  }
+  return orden;
+}
 
 const DURACION_MS = 5 * 60 * 1000;
 
@@ -66,11 +97,36 @@ module.exports = {
           return;
         }
 
+        // PARCHE-PPT-SECRETO: en duelo secreto solo vale el numero (cada quien tiene su propio orden)
+        const juegoSec = obtenerJuego(jid);
+        if (juegoSec && juegoSec.datos && juegoSec.datos.orden) {
+          if (!/^[1-3]$/.test(palabra)) return;
+          const quien = await jugadorDelMensaje(sock, jid, msg, [jugador1, jugador2]);
+          if (!quien) return;
+          const opcion = juegoSec.datos.orden[quien] && juegoSec.datos.orden[quien][Number(palabra) - 1];
+          if (opcion) await registrarJugadaPPT(sock, jid, msg, opcion);
+          return;
+        }
         if (OPCIONES[palabra]) {
           await registrarJugadaPPT(sock, jid, msg, palabra);
         }
       }
     });
+
+    // PARCHE-PPT-SECRETO: intenta el duelo secreto; si no se puede, sigue el duelo normal de abajo
+    try {
+      const orden = await repartirSecretoPPT(sock, jid, msg, jugador1, jugador2);
+      const activo = obtenerJuego(jid);
+      if (orden && activo && activo.datos) {
+        activo.datos.orden = orden;
+        await sock.sendMessage(jid, {
+          // PARCHE-PPT-COMPACTO
+          text: `🥊 @${jugador1.split('@')[0]} 🆚 @${jugador2.split('@')[0]} · ya les llegó su tarjeta secreta. Respondan con *1*, *2* o *3* (cancelar para salir)`,
+          mentions: [jugador1, jugador2]
+        });
+        return;
+      }
+    } catch (err) { console.warn('[ppt] modo secreto no disponible:', err && err.message ? err.message : err); }
 
     // OJO: los "buttons" normales de sock.sendMessage no se ven en WhatsApp (el mensaje se manda sin error pero no aparece;
     // ver el comentario en ytsearch.js). Por eso el duelo SIEMPRE sale como texto normal (se juega escribiendo piedra / papel /

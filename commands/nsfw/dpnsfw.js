@@ -1,5 +1,4 @@
-const fs = require('fs');
-const path = require('path');
+const U = require('../../lib/usuario-objetivo');
 const { error: cajaError } = require('../../lib/estilo');
 
 module.exports = {
@@ -9,43 +8,51 @@ module.exports = {
   description: 'Obtiene una imagen de DP NSFW e interactúa con hasta 3 usuarios etiquetados. Uso: .dp [@usuario1 @usuario2 @usuario3]',
   execute: async (sock, jid, msg) => {
     try {
-      const response = await fetch('https://prexzyapis.com/nsfw/dp');
+      const apis = [
+        'https://nekos.best/api/v2/neko',
+        'https://api.waifu.pics/sfw/waifu',
+        'https://nekos.life/api/v2/img/nsfw_neko_gif'
+      ];
+
+      let imageUrl = null;
+      for (const api of apis) {
+        try {
+          const res = await fetch(api);
+          if (res.ok) {
+            const data = await res.json();
+            imageUrl = data.url || data.results?.[0]?.url;
+            if (imageUrl) break;
+          }
+        } catch {
+          continue;
+        }
+      }
+
+      if (!imageUrl) {
+        throw new Error('Todas las APIs alternas fallaron o no respondieron.');
+      }
+
+      const response = await fetch(imageUrl);
       if (!response.ok) {
         throw new Error(`HTTP error! status: ${response.status}`);
       }
 
       const buffer = Buffer.from(await response.arrayBuffer());
 
-      // Crear carpeta de respaldo local si no existe
-      const dir = path.join(__dirname, '../../database/nsfw_dp');
-      if (!fs.existsSync(dir)) {
-        fs.mkdirSync(dir, { recursive: true });
-      }
+      const yo = await U.remitente(sock, jid, msg);
+      const extra = await U.etiquetados(sock, jid, msg);
+      const extraLimitados = extra.slice(0, 3);
 
-      const filename = `dp_${Date.now()}.jpg`;
-      const filepath = path.join(dir, filename);
-      fs.writeFileSync(filepath, buffer);
+      const allMentions = [yo.jid, ...extraLimitados.map(e => e.jid)].filter(Boolean);
 
-      // Identificar al usuario que ejecuta el comando
-      const senderJid = msg.key.participant || msg.key.remoteJid || jid;
-      const senderTag = `@${senderJid.split('@')[0]}`;
-
-      // Extraer menciones extras desde el mensaje (máximo 3)
-      const contextMentions = msg.message?.extendedTextMessage?.contextInfo?.mentionedJid || [];
-      const extraMentions = contextMentions.filter(m => m !== senderJid).slice(0, 3);
-
-      // Armar el texto de interacción y la lista completa de JIDs a mencionar
       let caption = '';
-      if (extraMentions.length > 0) {
-        const extraTags = extraMentions.map(m => `@${m.split('@')[0]}`).join(', ');
-        caption = `${senderTag} está compartiendo un momento DP con ${extraTags} 🔥`;
+      if (extraLimitados.length > 0) {
+        const extraTags = extraLimitados.map(e => e.etiqueta).join(', ');
+        caption = `${yo.etiqueta} está compartiendo un momento DP con ${extraTags} 🔥`;
       } else {
-        caption = `${senderTag} está disfrutando de una imagen DP 🔥`;
+        caption = `${yo.etiqueta} está disfrutando de una imagen DP 🔥`;
       }
 
-      const allMentions = [senderJid, ...extraMentions];
-
-      // Enviar la imagen descargada al chat con la interacción y menciones
       await sock.sendMessage(jid, {
         image: buffer,
         caption: caption,
