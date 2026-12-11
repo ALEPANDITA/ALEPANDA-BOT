@@ -1,5 +1,7 @@
 const { downloadMediaMessage } = require('@whiskeysockets/baileys');
 const { advertencia, error: cajaError } = require('../../lib/estilo');
+const { leerConfig } = require('../../lib/config');
+const { esOwnerBot } = require('../../lib/permisos');
 const { addExif } = require('../../lib/stickerlib');
 const { enviarSonoro, parcheActivo, leerOggOpus } = require('../../lib/stickersonido');
 
@@ -46,9 +48,10 @@ function obtenerCitado(msg) {
 module.exports = {
   name: 'sinmeta',
   aliases: ['limpiarsticker', 'stickernormal', 'sinexif', 'nometa'],
-  category: 'fun',
+  category: 'owner',
   description: 'Le borra todos los metadatos (VIP, paquete, autor) a un sticker y lo manda como sticker normal. Responde al sticker.',
   execute: async (sock, jid, msg, { prefix, texto }) => {
+    if (!(await esOwnerBot(sock, leerConfig(), msg))) return sock.sendMessage(jid, { text: 'Solo un owner del bot puede usar este comando.' }, { quoted: msg });
     const ctx = obtenerCitado(msg);
     const citado = ctx?.quotedMessage;
     const st = citado?.stickerMessage;

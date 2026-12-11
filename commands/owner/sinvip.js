@@ -12,7 +12,7 @@ function buscar(m) {
   return null;
 }
 module.exports = {
-  name: 'sinvip', aliases: ['quitarvip', 'sinmeta'], category: 'fun', description: 'Reenvia un sticker Lottie (pantalla completa) sin la marca premium. Responde al sticker. ".sinvip igual" lo reenvia sin cambios.',
+  name: 'sinvip', aliases: ['quitarvip'], category: 'owner', // PARCHE-REORGANIZAR: se quito el alias 'sinmeta', chocaba con el comando sinmeta.js (otro comando distinto) description: 'Reenvia un sticker Lottie (pantalla completa) sin la marca premium. Responde al sticker. ".sinvip igual" lo reenvia sin cambios.',
   execute: async (sock, jid, msg, { texto } = {}) => {
     if (!(await esOwnerBot(sock, leerConfig(), msg))) return sock.sendMessage(jid, { text: 'Solo un owner del bot puede usar este comando.' }, { quoted: msg });
     const ctx = Object.values(msg.message || {}).map((v) => v && v.contextInfo).find((c) => c && c.quotedMessage);

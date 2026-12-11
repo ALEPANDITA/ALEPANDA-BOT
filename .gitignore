@@ -111,3 +111,5 @@ node_modules/
 commands/nsfw/boobs_cache/
 database/hogar-fotos/
 database/antidelete.json
+cache-gif/
+tmp/
