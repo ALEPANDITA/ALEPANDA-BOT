@@ -408,7 +408,7 @@ async function startBot() {
         const nombreConocido = getUsuario(db, jidReal).nombre;
         const plantilla = grupo.textoBienvenida || 'Bienvenido/a {user} al grupo {group}!';
         const texto = construirTexto(plantilla, { numero, metadata, sock, prefix: config.prefix, nombreConocido });
-        const fotoBuffer = grupo.welcomeMediaType === undefined ? await obtenerFotoPerfilSegura(sock, participanteId) : null;
+        const fotoBuffer = grupo.welcomeMediaType === undefined ? await obtenerFotoPerfilSegura(sock, participanteId) : null; // PARCHE-FIJA-TARJETA
         const { buffer, tipoMedia } = await obtenerMediaGuardada('welcome', jid, grupo, {
           fotoBuffer, nombreGrupo: metadata.subject, totalMiembros: metadata.participants.length, numero: numeroParaImagen, nombreConocido
         });
