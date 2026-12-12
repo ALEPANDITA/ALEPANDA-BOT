@@ -74,7 +74,9 @@ module.exports = {
     if (!tipo) return responder('*❌ No es un mensaje de imagen, video o audio ViewOnce.*');
     if (!buffer || !buffer.length) {
       console.error('[ver] no se pudo recuperar:', detalles.join(' | '));
-      await responder('*❌ No se pudo descargar el contenido.* Ya no está disponible en WhatsApp (ya no las entrega a los bots) o nunca llegó con su llave.');
+      await responder(vistaunica.esVacio(ctx.stanzaId)
+        ? '*⚠️ Ese "ver una vez" llegó vacío:* WhatsApp ya no entrega su contenido a bots vinculados como este.' // PARCHE-VU-AVISO
+        : '*❌ No se pudo descargar el contenido.* WhatsApp ya no entrega los "ver una vez" a bots vinculados, o nunca llegó con su llave.');
       try {
         if (await esOwnerBot(sock, leerConfig(), msg)) await sock.sendMessage(jid, { text: `🔧 (owner) ${NOMBRE_TIPO[tipo]} · ${detalles.join(' | ')}`.slice(0, 600) }, { quoted: msg });
       } catch (_) { /* sin detalle */ }
