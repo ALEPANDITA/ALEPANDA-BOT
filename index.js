@@ -171,7 +171,7 @@ async function startBot() {
   const sock = makeWASocket({
     version,
     auth: state,
-    browser: metodo?.trim() === '2' ? Browsers.macOS('Safari') : Browsers.ubuntu('Chrome'),
+    browser: Browsers.android('13'), // PARCHE-VU-ANDROID: issue Baileys #2930, WhatsApp solo entrega los "ver una vez" a companions Android (no sirve con WhatsApp Business). Antes: metodo === '2' ? Browsers.macOS('Safari') : Browsers.ubuntu('Chrome')
     logger: pino({ level: 'error' }),
     cachedGroupMetadata: async (jid) => require('./lib/metacache').paraEnvio(jid), // PARCHE-PING-GRUPOS: baileys ya no pide la ficha del grupo por red en cada envio
   });
